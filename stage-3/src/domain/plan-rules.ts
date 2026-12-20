@@ -19,7 +19,7 @@ export function brokenRule(
   slots: number,
   groups: readonly UpgradeGroup[],
 ): string | null {
-  return notADay(fleet, day, groups) ?? brokenOnAnyDay(fleet, slots, groups);
+  return brokenOnAnyDay(fleet, slots, groups) ?? notADay(fleet, day, groups);
 }
 
 /** A deployment in the plan that has no window on that day or is frozen, or null. */
