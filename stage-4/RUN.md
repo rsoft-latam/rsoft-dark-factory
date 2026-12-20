@@ -101,6 +101,27 @@ docker stop exposure-4 && docker start exposure-4     # stop and continue with t
 docker rm -f exposure-4                               # remove it, and the state with it
 ```
 
+## When a request fails inside the service
+
+None is known that does. If one did, its caller gets a `500`, nothing changes, and the log says which:
+
+```
+POST /advisories/A1/exploited failed: <error>
+```
+
+The service undoes such a request by reading its whole state from the disk again. With a very large state
+that takes some seconds, and other requests wait for it.
+
+If the container died at that very moment, the next start drops the request, which nobody got an answer to:
+
+```
+the last request of the journal cannot be carried out and is dropped: <error>
+```
+
+Any other request on the disk that cannot be carried out was answered once. The service then refuses to
+start, prints the error and leaves the data as it is, because going on without it would lose something a
+caller relies on.
+
 ## When the planner fails
 
 The service checks every plan against the rules before it answers. If its own planner fails or breaks a
