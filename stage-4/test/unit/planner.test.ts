@@ -433,6 +433,63 @@ test('an advisory amended or withdrawn is taken as it is now', () => {
   }
 });
 
+/** Two teams with one deployment each for every package, and what became of the plans so far:
+ * `carriedOut` says of a day and a team whether its upgrades were made. */
+function history(days: number, carriedOut: (day: number, team: string) => boolean): PlanInput {
+  const names = Array.from({ length: days + 1 }, (_, i) => `plain/p${String(i).padStart(2, '0')}`);
+  const teams = ['near', 'far'];
+  const told = input({
+    day: days, slots: 1, releases: Object.fromEntries(names.map((name) => [name, ['1.0.0', '1.1.0']])),
+    advisories: names.map((name, i) => ({ advisory_id: `A${i}`, package: name, ranges: below('1.1.0') })),
+    deployments: teams.flatMap((team) => [0, 1, 2].map((i) => ({
+      id: `${team}${i}`, runs: Object.fromEntries(names.map((name) => [name, '1.0.0'])),
+    }))),
+  });
+  const deployments = new Map([...told.deployments].map(([id, deployment]) => {
+    const team = id.slice(0, -1);
+    const packages = new Map(deployment.packages);
+    const scans = [{ day: 0, received: 0, packages: new Map(packages) }];
+    for (let day = 0; day < days; day += 1) {
+      if (!carriedOut(day, team)) continue;
+      packages.set(names[day]!, '1.1.0');
+      scans.push({ day: day + 1, received: day + 1, packages: new Map(packages) });
+    }
+    return [id, { ...deployment, team_id: team, packages, scans, last_scan_day: scans.at(-1)!.day }];
+  }));
+  const pastPlans = Array.from({ length: days }, (_, day) => ({
+    day, slots: 6,
+    upgrades: [...deployments.keys()].map((id) => ({ deployment_id: id, package: names[day]!, version: '1.1.0' })),
+  }));
+  const exposures = told.exposures.filter((one) =>
+    deployments.get(one.deployment_id)!.packages.get(one.package) === '1.0.0');
+  return { ...told, deployments, pastPlans, exposures };
+}
+
+test('slots do not go to a team that seems to be away while another one is there', () => {
+  // Both are as urgent, and `far` comes first by name. For two days nothing of its plans was made.
+  const away = history(8, (day, team) => team === 'near' || day < 6);
+  assert.match(plan({ ...away, slots: 1 })[0]!.deployment_id, /^near/);
+  // All slots are used all the same when there are enough of them (rule 4).
+  keepsTheRules({ ...away, slots: 50 }, plan({ ...away, slots: 50 }));
+});
+
+test('what a late report may have settled already comes after what is open for sure', () => {
+  // Three upgrades at once and no scan after it: more likely late than failed three times.
+  const told = history(8, () => true);
+  const late = told.deployments.get('far0')!;
+  const names = ['plain/p08', 'plain/p07', 'plain/p06'];
+  const packages = new Map([...late.packages, ...names.map((name) => [name, '1.0.0'] as const)]);
+  const scans = late.scans.filter((scan) => scan.day < 6);
+  const deployments = new Map([...told.deployments, ['far0', { ...late, packages, scans, last_scan_day: 5 }]]);
+  const pastPlans = told.pastPlans.map((past) => (past.day < 5 ? past : {
+    ...past,
+    upgrades: past.upgrades.filter((one) => one.deployment_id !== 'far0')
+      .concat(past.day === 7 ? names.map((name) => ({ deployment_id: 'far0', package: name, version: '1.1.0' })) : []),
+  }));
+  const made = plan({ ...told, deployments, pastPlans, slots: 5, state: {} });
+  assert.deepEqual(made.map((one) => one.deployment_id).sort(), ['far1', 'far2', 'near0', 'near1', 'near2']);
+});
+
 test('a quick plan for the same open deployments and state is the same array', () => {
   const told = bundle(3);
   const first = quickPlan({ ...told, day: 3 });

@@ -5,6 +5,8 @@ import type { Choices, Move } from './site.ts';
 import type { Catalogue, Shelf } from './catalog.ts';
 import { forecast } from './forecast.ts';
 import type { Forecast } from './forecast.ts';
+import { outcomesOf } from './outcomes.ts';
+import type { Outcomes } from './outcomes.ts';
 import type { PlanDeployment, PlanInput } from './types.ts';
 
 /** What a day ahead counts for, against the day before it. */
@@ -98,6 +100,11 @@ interface Runner {
   running: number;
   /** By advisory: in how many days its exposure is overdue, or would be if it opened today. */
   late: Int32Array;
+  /** By advisory: the days for which its risk is still accepted; null when none is. */
+  accepted: Int32Array | null;
+  /** What the deployment's exposures of this package count: its criticality, times the chance
+   * that the package is still as reported. */
+  stake: number;
   /** 1 for each day ahead on which a plan may upgrade it. */
   open: Uint8Array;
   /** What every release would cost until the horizon. */
@@ -110,10 +117,11 @@ export function lots(
 ): Offer {
   const { shelves } = catalogue;
   const future = forecast(input, shelves);
+  const outcomes = outcomesOf(input, catalogue);
   const single = totals(input, future, outlook.horizon);
   const shared = totals(input, future, outlook.sharedHorizon);
   const growths = new Map<PackageKey, Float64Array>();
-  const runners = behind(input, catalogue, outlook);
+  const runners = behind(input, catalogue, outlook, outcomes);
   const byDeployment = new Map<PlanDeployment, Map<Shelf, Runner>>();
   const best = new Map<Shelf, readonly number[]>();
   for (const [name, all] of runners) {
@@ -149,7 +157,7 @@ export function lots(
       const runner = mine?.get(shelf);
       if (runner) sum += runner.cost[runner.running]! - runner.cost[to]!;
     }
-    return sum;
+    return sum * outcomes.isThere(deployment.team_id, 0);
   };
 
   const effort = { left: STEPS };
@@ -192,7 +200,9 @@ export function lots(
       for (const { shelf, to } of moves) {
         save(shelf, mine.get(shelf)!, to, shelf.shared ? shared : single, growths.get(shelf.name)!, row);
       }
-      for (let day = 0; day < row.length; day += 1) row[day] = Math.max(0, row[day]!);
+      for (let day = 0; day < row.length; day += 1) {
+        row[day] = Math.max(0, row[day]!) * outcomes.isThere(deployment.team_id, day);
+      }
     });
     all.push({ moves, members, worth });
   }
@@ -201,7 +211,7 @@ export function lots(
 
 /** By package, the deployments that could move to a newer release in the days ahead. */
 function behind(
-  input: PlanInput, catalogue: Catalogue, outlook: Outlook,
+  input: PlanInput, catalogue: Catalogue, outlook: Outlook, outcomes: Outcomes,
 ): Map<PackageKey, Runner[]> {
   const order = new Map<string, number>();
   const fresh = new Int32Array(input.advisories.size);
@@ -210,10 +220,16 @@ function behind(
     order.set(advisory_id, order.size);
   }
   const late = new Map<string, Int32Array>();
-  for (const { deployment_id, advisory_id, fix_by } of input.exposures) {
+  const accepted = new Map<string, Int32Array>();
+  for (const { deployment_id, advisory_id, fix_by, accepted_until } of input.exposures) {
     let mine = late.get(deployment_id);
     if (!mine) late.set(deployment_id, mine = fresh.slice());
-    mine[order.get(advisory_id)!] = Math.max(0, fix_by + 1 - input.day);
+    const at = order.get(advisory_id)!;
+    mine[at] = Math.max(0, fix_by + 1 - input.day);
+    if (accepted_until === null || accepted_until < input.day) continue;
+    let until = accepted.get(deployment_id);
+    if (!until) accepted.set(deployment_id, until = new Int32Array(order.size));
+    until[at] = accepted_until + 1 - input.day;
   }
   const none = new Float64Array(0);
   const runners = new Map<PackageKey, Runner[]>();
@@ -228,7 +244,10 @@ function behind(
       const running = profile.running[i]!;
       if (running === shelf.releases.length - 1) return;
       const runner = {
-        deployment, running, late: late.get(deployment.deployment_id) ?? fresh, open, cost: none,
+        deployment, running, open, cost: none,
+        late: late.get(deployment.deployment_id) ?? fresh,
+        accepted: accepted.get(deployment.deployment_id) ?? null,
+        stake: deployment.criticality * outcomes.isCurrent(deployment, shelf.name),
       };
       const known = runners.get(shelf.name);
       if (known) known.push(runner);
@@ -245,15 +264,15 @@ const growthAt = (shelf: Shelf, growth: Float64Array, at: number): number =>
 /** What running each release would cost the deployment until the horizon. */
 function costs(shelf: Shelf, runner: Runner, until: Totals, growth: Float64Array): Float64Array {
   const { horizon, load, ramp } = until;
-  const { criticality } = runner.deployment;
   const count = shelf.releases.length;
   const cost = new Float64Array(count + 1);
   for (const { index, runs } of shelf.hazards) {
     if (runs.length === 0 || runs.at(-1)! <= runner.running) continue;
     const base = index * (horizon + 1);
     const whole = load[base + horizon]!;
-    const weight = whole
-      + OVERDUE * (whole - load[base + Math.min(horizon, runner.late[index]!)]!);
+    const from = Math.min(horizon, runner.accepted?.[index] ?? 0);
+    const due = Math.min(horizon, Math.max(from, runner.late[index]!));
+    const weight = whole - load[base + from]! + OVERDUE * (whole - load[base + due]!);
     for (let i = 0; i < runs.length; i += 2) {
       cost[runs[i]!]! += weight;
       cost[runs[i + 1]!]! -= weight;
@@ -262,7 +281,7 @@ function costs(shelf: Shelf, runner: Runner, until: Totals, growth: Float64Array
   let sum = 0;
   for (let at = 0; at < count; at += 1) {
     sum += cost[at]!;
-    cost[at] = criticality * (sum + TRUST * growthAt(shelf, growth, at) * ramp[horizon]!);
+    cost[at] = runner.stake * (sum + TRUST * growthAt(shelf, growth, at) * ramp[horizon]!);
   }
   return cost;
 }
@@ -289,14 +308,13 @@ function save(
   worth: Float64Array,
 ): void {
   const { horizon, ones, ramp, load } = until;
-  const { running, late, open } = runner;
-  const { criticality } = runner.deployment;
+  const { running, late, accepted, open, stake } = runner;
   const growthNow = TRUST * growthAt(shelf, growth, running);
   const growthThen = (shelf.shared ? TRUST_AFTER_SHARED : TRUST) * growthAt(shelf, growth, target);
   for (let day = 0; day < worth.length; day += 1) {
     if (open[day] === 0) continue;
     const after = ramp[horizon]! - ramp[day]!;
-    worth[day]! += criticality
+    worth[day]! += stake
       * (growthNow * after - growthThen * (after - day * (ones[horizon]! - ones[day]!)));
   }
   for (const { index, covers, awaited } of shelf.hazards) {
@@ -305,11 +323,12 @@ function save(
     if (now === then && (now === 0 || !awaited)) continue;
     const base = index * (horizon + 1);
     const whole = load[base + horizon]!;
-    const due = Math.min(horizon, late[index]!);
+    const from = Math.min(horizon, accepted?.[index] ?? 0);
+    const due = Math.min(horizon, Math.max(from, late[index]!));
     for (let day = 0; day < worth.length; day += 1) {
       if (open[day] === 0) continue;
       const left = awaited && then === 1 ? Math.exp(-day / DAYS_TO_RELEASE) : then;
-      worth[day]! += criticality * (now - left) * (whole - load[base + day]!
+      worth[day]! += stake * (now - left) * (whole - load[base + Math.max(day, from)]!
         + OVERDUE * (whole - load[base + Math.max(day, due)]!));
     }
   }
