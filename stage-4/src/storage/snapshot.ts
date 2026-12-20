@@ -196,7 +196,7 @@ class SnapshotWriter {
         ]),
       ]),
       tokens: fleet.callers.given(),
-      openedBefore: Array.from(fleet.past.openedBefore(), ([id, advisory, day]) => [
+      openedBefore: Array.from(fleet.past.allOpenedBefore(), ([id, advisory, day]) => [
         placeOf(id), advisoryPlace.get(advisory)!, day,
       ]),
       dayStarts: history.dayStarts.map(({ day, seq }) => [day, seq]),
@@ -368,8 +368,7 @@ function restoreHistory(fleet: Fleet, saved: Saved, idOf: readonly string[]): De
   return history.records;
 }
 
-function restoreDaySums({ daySums, history }: Fleet, saved: Saved): void {
-  for (const { day } of history.scans) daySums.turnOn(day);
+function restoreDaySums({ daySums }: Fleet, saved: Saved): void {
   const sums = saved.sums.map((rows) => rows.map(dueSum));
   for (const [day, place] of saved.endedDays) daySums.end(day, sums[place]!);
   for (const [day, seq, open_exposures, overdue, exploited_open, risk] of saved.dayCorrections) {

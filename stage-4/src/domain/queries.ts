@@ -75,10 +75,11 @@ function openThen(
   view: View,
   isWanted: (key: PackageKey) => boolean,
 ): Listed[] {
-  return fleet.past.listed(id, view, isWanted).map((one) => ({
+  const then = fleet.past.at(id, view);
+  return then.listed(isWanted).map((one) => ({
     advisory_id: one.advisory_id,
     installed: one.installed,
-    whole: () => fleet.past.complete(id, one, view),
+    whole: () => then.complete(one),
   }));
 }
 

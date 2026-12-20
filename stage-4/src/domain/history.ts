@@ -38,15 +38,17 @@ export class Scan implements Moment {
     return this.#packages;
   }
 
-  /** The released version of a package. `hint` is where it stands in another scan. */
-  versionOf(key: PackageKey, hint: number): string | undefined {
-    const there = this.running[hint];
-    if (there?.release.package === key) return there.release.version;
+  /** The place of a package in `running`, or -1. `hint` is where it probably is. */
+  placeOf(key: PackageKey, hint = 0): number {
+    if (this.running[hint]?.release.package === key) return hint;
     const place = lowerBound(this.running, key, (one, wanted) =>
       compareText(one.release.package, wanted),
     );
-    const found = this.running[place]?.release;
-    return found?.package === key ? found.version : undefined;
+    return this.running[place]?.release.package === key ? place : -1;
+  }
+
+  find(key: PackageKey): Installed | undefined {
+    return this.running[this.placeOf(key)];
   }
 }
 

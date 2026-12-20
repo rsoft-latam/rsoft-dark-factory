@@ -16,7 +16,6 @@ import { compareText } from "./order.ts";
 import { Past } from "./past.ts";
 import type { Openings } from "./past.ts";
 import { addSummary, RiskSums } from "./risk-sums.ts";
-import type { Summary } from "./risk-sums.ts";
 import type { PackageKey } from "../versions/index.ts";
 
 /** How many days before the highest accepted day a scan may be dated. */
@@ -121,10 +120,11 @@ export class Fleet {
 
   /** Flags an advisory. When it was exploited before, the days since then are corrected. */
   flagExploited(advisoryId: string, exploitedDay: number, { day, seq }: Moment): void {
-    for (const { from, to } of this.daySums.stretches(exploitedDay, day - 1)) {
-      const view = { day: from, cut: ALL };
-      const rows = this.past.countFlagged(this.deployments.keys(), advisoryId, view);
-      if (rows.length > 0) this.daySums.flagCorrections.push({ seq, from, to, rows });
+    if (exploitedDay < day) {
+      const counted = [...this.deployments.keys()].flatMap((id) =>
+        this.past.countedDays(id, advisoryId, exploitedDay, day - 1),
+      );
+      this.daySums.correctFlag(seq, counted);
     }
     this.#revise(advisoryId, day, () => this.advisories.flag(advisoryId, exploitedDay, seq));
   }
@@ -211,38 +211,28 @@ export class Fleet {
     this.exposures.rescan(deployment, keptAt, opening);
   }
 
-  /** Works out the days from the scan's on again, and corrects their sums by the difference. */
+  /**
+   * Works out the days from the scan's on again, and corrects their sums by the difference. This
+   * stops on the first day that comes out as before: no later one can be another then.
+   */
   #scanLate(deployment: Deployment, scan: Scan): void {
     const { deployment_id } = deployment;
     const start = this.#openingsBefore(deployment_id, scan.day);
-    const before = this.#daysFrom(deployment_id, scan.day, start);
     this.history.addScan(scan);
-    this.daySums.turnOn(scan.day);
-    const after = this.#daysFrom(deployment_id, scan.day, start);
-    after.summaries.forEach((summary, i) => {
-      const change = addSummary(summary, -1, before.summaries[i]!);
-      this.daySums.correctDay({ seq: scan.seq, change });
-    });
-
-    restoreScan(deployment, this.history.scanOn(deployment_id, this.day, ALL)!);
-    const now = { day: this.day, cut: ALL };
-    const open = this.past.listed(deployment_id, now, () => true);
-    this.exposures.replace(
-      deployment_id,
-      open.map((one) => this.past.complete(deployment_id, one, now, after.last)),
-    );
-  }
-
-  /** The summaries of a deployment for the days from one up to yesterday, as known now. */
-  #daysFrom(deploymentId: string, from: number, start: Openings | undefined) {
-    const summaries: Summary[] = [];
     let last = start;
-    for (let day = from; day < this.day; day++) {
-      const view = { day, cut: ALL };
-      last = this.past.openings(deploymentId, view, last);
-      summaries.push(this.past.summary(deploymentId, view, last));
+    let lastWithout = start;
+    for (let day = scan.day; day < this.day; day++) {
+      const there = this.past.at(deployment_id, { day, cut: ALL }, last);
+      const without = this.past.at(deployment_id, { day, cut: scan.seq }, lastWithout);
+      last = there.openings();
+      lastWithout = without.openings();
+      if (there.scan === without.scan && isSameOpenings(last, lastWithout)) return;
+      const change = addSummary(there.summary(last), -1, without.summary(lastWithout));
+      this.daySums.correctDay({ seq: scan.seq, change });
     }
-    return { summaries, last };
+    restoreScan(deployment, this.history.scanOn(deployment_id, this.day, ALL)!);
+    const now = this.past.at(deployment_id, { day: this.day, cut: ALL }, last);
+    this.exposures.replace(deployment_id, now.listed().map((one) => now.complete(one)));
   }
 
   /**
@@ -253,10 +243,11 @@ export class Fleet {
     const settledDay = this.day - LATEST_SCAN_DAYS - 1;
     let settled = this.#settledOpenings.get(deploymentId);
     if (settledDay >= 0) {
-      settled = this.past.openings(deploymentId, { day: settledDay, cut: ALL }, settled);
+      settled = this.past.at(deploymentId, { day: settledDay, cut: ALL }, settled).openings();
       this.#settledOpenings.set(deploymentId, settled);
     }
-    return day === 0 ? undefined : this.past.openings(deploymentId, { day: day - 1, cut: ALL }, settled);
+    if (day === 0) return undefined;
+    return this.past.at(deploymentId, { day: day - 1, cut: ALL }, settled).openings();
   }
 
   // ---- exposures -----------------------------------------------------------------------
@@ -282,6 +273,12 @@ export class Fleet {
     const isExploited = exploited_day !== null;
     this.sums.count(sign, { fix_by, accepted_until, criticality, severity, isExploited });
   }
+}
+
+function isSameOpenings({ opened }: Openings, { opened: other }: Openings): boolean {
+  if (opened.size !== other.size) return false;
+  for (const [id, day] of opened) if (other.get(id) !== day) return false;
+  return true;
 }
 
 /** Makes a scan what the deployment runs now, without judging its exposures. */

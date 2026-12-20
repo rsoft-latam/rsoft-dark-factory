@@ -4,7 +4,8 @@
  * it: so a reading of what was known at some time takes the corrections up to then.
  */
 import { lowerBound } from "./order.ts";
-import { addSummary, summaryOn } from "./risk-sums.ts";
+import type { CountedDays } from "./past.ts";
+import { addSummary, RiskSums, summaryOn } from "./risk-sums.ts";
 import type { DueSum, Summary } from "./risk-sums.ts";
 
 /** The sums at the end of a day. They hold until the next day that is kept. */
@@ -33,18 +34,23 @@ export class DaySums {
   readonly dayCorrections: DayCorrection[] = [];
   readonly flagCorrections: FlagCorrection[] = [];
   readonly #correctionsByDay = new Map<number, DayCorrection[]>();
-  /** The days from which the fleet was another than on the day before, in order. */
-  readonly #turns: number[] = [];
 
   end(day: number, rows: readonly DueSum[]): void {
     this.ended.push({ day, rows });
-    this.turnOn(day);
   }
 
-  /** Notes that the fleet changed on a day, which can be one that has ended. */
-  turnOn(day: number): void {
-    const place = lowerBound(this.#turns, day, (one, wanted) => one - wanted);
-    if (this.#turns[place] !== day) this.#turns.splice(place, 0, day);
+  /** Keeps what a late flag changes, with exposures that count the same for the same days. */
+  correctFlag(seq: number, days: readonly CountedDays[]): void {
+    const spans = new Map<string, { from: number; to: number; sums: RiskSums }>();
+    for (const { from, to, counted } of days) {
+      const key = `${from}-${to}`;
+      let span = spans.get(key);
+      if (!span) spans.set(key, (span = { from, to, sums: new RiskSums() }));
+      span.sums.count(1, counted);
+    }
+    for (const { from, to, sums } of spans.values()) {
+      this.flagCorrections.push({ seq, from, to, rows: sums.rows() });
+    }
   }
 
   correctDay(correction: DayCorrection): void {
@@ -54,13 +60,6 @@ export class DaySums {
     const known = this.#correctionsByDay.get(day);
     if (known) known.push(correction);
     else this.#correctionsByDay.set(day, [correction]);
-  }
-
-  /** The stretches of days without a change between two days, both included. */
-  stretches(from: number, to: number): { from: number; to: number }[] {
-    if (from > to) return [];
-    const starts = [from, ...this.#turns.filter((day) => from < day && day <= to)];
-    return starts.map((start, i) => ({ from: start, to: (starts[i + 1] ?? to + 1) - 1 }));
   }
 
   /** The summary of a day that has ended, as known from the requests before `cut`. */

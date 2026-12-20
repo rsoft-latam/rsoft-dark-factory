@@ -4,13 +4,13 @@
  */
 import type { PackageKey } from "../versions/index.ts";
 import type { Acceptances } from "./acceptances.ts";
-import type { Advisories, Terms } from "./advisories.ts";
+import type { Advisories } from "./advisories.ts";
 import { fixByDay } from "./exposures.ts";
-import type { History } from "./history.ts";
+import type { History, Scan } from "./history.ts";
 import type { Exposure, Installed } from "./model.ts";
-import { earlierPlace, isLater, lastPlace } from "./moments.ts";
+import { ALL, earlierPlace, isLater, lastPlace } from "./moments.ts";
 import { compareText } from "./order.ts";
-import { RiskSums, summaryOn } from "./risk-sums.ts";
+import { noSummary, weightIn } from "./risk-sums.ts";
 import type { Counted, Summary } from "./risk-sums.ts";
 
 /** The day to show, at its end, and the first request that is not known yet. */
@@ -23,27 +23,32 @@ export interface View {
 export interface PastExposure {
   readonly advisory_id: string;
   readonly installed: Installed;
-  /** The place of `installed` in its scan. */
-  readonly place: number;
 }
 
-/** The opening days of a deployment's exposures at the end of an earlier day. */
+/** The opening days of a deployment's exposures at the end of a day. */
 export interface Openings {
   readonly day: number;
   readonly opened: ReadonlyMap<string, number>;
 }
 
+/** Days on which one exposure counts the same. */
+export interface CountedDays {
+  readonly from: number;
+  readonly to: number;
+  readonly counted: Counted;
+}
+
 export class Past {
-  readonly #history: History;
-  readonly #advisories: Advisories;
-  readonly #acceptances: Acceptances;
+  readonly history: History;
+  readonly advisories: Advisories;
+  readonly acceptances: Acceptances;
   /** The opening day of exposures that were open already when the history begins. */
   readonly #openedBefore = new Map<string, Map<string, number>>();
 
   constructor(history: History, advisories: Advisories, acceptances: Acceptances) {
-    this.#history = history;
-    this.#advisories = advisories;
-    this.#acceptances = acceptances;
+    this.history = history;
+    this.advisories = advisories;
+    this.acceptances = acceptances;
   }
 
   noteOpenedBefore(deploymentId: string, advisoryId: string, openedDay: number): void {
@@ -52,125 +57,235 @@ export class Past {
     opened.set(advisoryId, openedDay);
   }
 
-  /** The exposures of `noteOpenedBefore`, for the snapshot. */
-  *openedBefore(): Generator<[deploymentId: string, advisoryId: string, openedDay: number]> {
+  openedBefore(deploymentId: string, advisoryId: string): number | undefined {
+    return this.#openedBefore.get(deploymentId)?.get(advisoryId);
+  }
+
+  /** Everything told to `noteOpenedBefore`, for the snapshot. */
+  *allOpenedBefore(): Generator<[deploymentId: string, advisoryId: string, openedDay: number]> {
     for (const [id, opened] of this.#openedBefore) {
       for (const [advisoryId, day] of opened) yield [id, advisoryId, day];
     }
   }
 
-  /** What a deployment is exposed to in a view, by package. */
-  open(
-    deploymentId: string,
-    { day, cut }: View,
-    isWanted: (key: PackageKey) => boolean = () => true,
-  ): PastExposure[] {
-    const found: PastExposure[] = [];
-    const running = this.#history.scanOn(deploymentId, day, cut)?.running ?? [];
-    running.forEach((installed, place) => {
-      const { package: key, version } = installed.release;
-      if (!isWanted(key)) return;
-      for (const advisory_id of this.#advisories.affectingOn(key, version, day)) {
-        found.push({ advisory_id, installed, place });
+  /**
+   * A deployment in a view. `earlier` are its openings at the end of an earlier day, with the same
+   * knowledge: they save going back further than that day.
+   */
+  at(deploymentId: string, view: View, earlier?: Openings): DeploymentPast {
+    return new DeploymentPast(this, deploymentId, view, earlier);
+  }
+
+  /**
+   * How a deployment's exposure to one advisory counts between two days, as known now. The days
+   * without it are left out, and so is whether it was exploited.
+   */
+  countedDays(deploymentId: string, advisoryId: string, from: number, to: number): CountedDays[] {
+    const { scans, settings } = this.history.of(deploymentId);
+    const { package: key } = this.advisories.get(advisoryId)!;
+    const changes = [scans, settings, this.advisories.past(advisoryId).terms].flatMap((list) =>
+      list.map(({ day }) => day),
+    );
+    const accepted = this.acceptances.of(deploymentId, advisoryId).map((one) => one.from);
+    const starts = new Set([from, ...changes, ...accepted].filter((day) => from <= day && day <= to));
+    const found: CountedDays[] = [];
+    let earlier: Openings | undefined;
+    for (const start of [...starts].sort((a, b) => a - b)) {
+      const there = this.at(deploymentId, { day: start, cut: ALL }, earlier);
+      const exposure = there.exposureTo(advisoryId, key);
+      const last = found.at(-1);
+      const before = last && last.to === to ? last : undefined;
+      if (!exposure) {
+        if (before) found[found.length - 1] = { ...before, to: start - 1 };
+        earlier = { day: start, opened: new Map() };
+        continue;
       }
-    });
+      const opened = there.openedDay(exposure);
+      earlier = { day: start, opened: new Map([[advisoryId, opened]]) };
+      const counted = { ...there.counted(advisoryId, opened), isExploited: false };
+      if (before && isSameCount(before.counted, counted)) continue;
+      if (before) found[found.length - 1] = { ...before, to: start - 1 };
+      found.push({ from: start, to, counted });
+    }
+    return found.filter((one) => one.from <= one.to);
+  }
+}
+
+/** One deployment in one view. */
+export class DeploymentPast {
+  readonly #past: Past;
+  readonly #deploymentId: string;
+  readonly #view: View;
+  readonly #earlier: Openings | undefined;
+  readonly #scans: readonly Scan[];
+  readonly #place: number;
+  readonly #tracks = new Map<PackageKey, PackageTrack>();
+
+  constructor(past: Past, deploymentId: string, view: View, earlier: Openings | undefined) {
+    this.#past = past;
+    this.#deploymentId = deploymentId;
+    this.#view = view;
+    this.#earlier = earlier;
+    this.#scans = past.history.of(deploymentId).scans;
+    this.#place = lastPlace(this.#scans, view.day, view.cut);
+  }
+
+  /** The scan that says what runs. */
+  get scan(): Scan | undefined {
+    return this.#scans[this.#place];
+  }
+
+  /** What the deployment is exposed to, by package. */
+  open(isWanted: (key: PackageKey) => boolean = () => true): PastExposure[] {
+    const found: PastExposure[] = [];
+    for (const installed of this.scan?.running ?? []) {
+      const { package: key, version } = installed.release;
+      if (!isWanted(key)) continue;
+      for (const advisory_id of this.#past.advisories.affectingOn(key, version, this.#view.day)) {
+        found.push({ advisory_id, installed });
+      }
+    }
     return found;
   }
 
   /** The same in advisory order. */
-  listed(deploymentId: string, view: View, isWanted: (key: PackageKey) => boolean): PastExposure[] {
-    const open = this.open(deploymentId, view, isWanted);
-    return open.sort((a, b) => compareText(a.advisory_id, b.advisory_id));
+  listed(isWanted: (key: PackageKey) => boolean = () => true): PastExposure[] {
+    return this.open(isWanted).sort((a, b) => compareText(a.advisory_id, b.advisory_id));
+  }
+
+  exposureTo(advisoryId: string, key: PackageKey): PastExposure | undefined {
+    const installed = this.scan?.find(key);
+    if (!installed) return undefined;
+    const ids = this.#past.advisories.affectingOn(key, installed.release.version, this.#view.day);
+    return ids.has(advisoryId) ? { advisory_id: advisoryId, installed } : undefined;
   }
 
   /** The whole exposure, with the fix-by day and the acceptance of the day shown. */
-  complete(deploymentId: string, one: PastExposure, view: View, earlier?: Openings): Exposure {
-    const { advisory_id, installed } = one;
-    const { package: key, version } = installed.release;
-    const opened_day = this.#openedDay(deploymentId, one, view, earlier);
-    const { severity } = this.#advisories.termsOn(advisory_id, view.day)!;
-    const accepted_until = this.#acceptances.untilOn(deploymentId, advisory_id, view.day);
-    const fix_by = fixByDay(opened_day, severity);
-    return { deployment_id: deploymentId, advisory_id, package: key, version, opened_day, fix_by, accepted_until };
+  complete(one: PastExposure): Exposure {
+    const { package: key, version } = one.installed.release;
+    const { advisory_id } = one;
+    const opened_day = this.openedDay(one);
+    const { fix_by, accepted_until } = this.counted(advisory_id, opened_day);
+    const deployment_id = this.#deploymentId;
+    return { deployment_id, advisory_id, package: key, version, opened_day, fix_by, accepted_until };
   }
 
-  /** The opening days of everything a deployment is exposed to in a view. */
-  openings(deploymentId: string, view: View, earlier?: Openings): Openings {
-    const opened = new Map<string, number>();
-    for (const one of this.open(deploymentId, view)) {
-      opened.set(one.advisory_id, this.#openedDay(deploymentId, one, view, earlier));
+  openings(): Openings {
+    const opened = this.open().map((one) => [one.advisory_id, this.openedDay(one)] as const);
+    return { day: this.#view.day, opened: new Map(opened) };
+  }
+
+  /** What the deployment adds to the summary of the view. */
+  summary({ opened }: Openings): Summary {
+    const { day } = this.#view;
+    const summary = noSummary(day);
+    for (const [advisoryId, openedDay] of opened) {
+      const counted = this.counted(advisoryId, openedDay);
+      const isOverdue = day > counted.fix_by && counted.accepted_until === null;
+      summary.open_exposures += 1;
+      if (counted.isExploited) summary.exploited_open += 1;
+      if (isOverdue) summary.overdue += 1;
+      if (counted.accepted_until === null) summary.risk += weightIn(counted, isOverdue);
     }
-    return { day: view.day, opened };
+    return summary;
   }
 
-  /** What one deployment adds to the summary of a view. */
-  summary(deploymentId: string, view: View, { opened }: Openings): Summary {
-    const sums = new RiskSums();
-    for (const one of this.open(deploymentId, view)) {
-      sums.count(1, this.#counted(deploymentId, one.advisory_id, opened.get(one.advisory_id)!, view));
-    }
-    return summaryOn(view.day, sums.rows());
-  }
-
-  /** The exposures of the whole fleet to one advisory in a view, counted as not exploited. */
-  countFlagged(deploymentIds: Iterable<string>, advisoryId: string, view: View) {
-    const sums = new RiskSums();
-    const { package: key } = this.#advisories.get(advisoryId)!;
-    for (const id of deploymentIds) {
-      const scan = this.#history.scanOn(id, view.day, view.cut);
-      const place = scan?.running.findIndex(({ release }) => release.package === key) ?? -1;
-      if (place < 0) continue;
-      const installed = scan!.running[place]!;
-      const ids = this.#advisories.affectingOn(key, installed.release.version, view.day);
-      if (!ids.has(advisoryId)) continue;
-      const opened = this.#openedDay(id, { advisory_id: advisoryId, installed, place }, view);
-      sums.count(1, { ...this.#counted(id, advisoryId, opened, view), isExploited: false });
-    }
-    return sums.rows();
-  }
-
-  #counted(deploymentId: string, advisoryId: string, openedDay: number, view: View): Counted {
-    const { severity } = this.#advisories.termsOn(advisoryId, view.day)!;
-    const exploitedDay = this.#advisories.exploitedDay(advisoryId, view.cut);
+  counted(advisoryId: string, openedDay: number): Counted {
+    const { day, cut } = this.#view;
+    const { severity } = this.#past.advisories.termsOn(advisoryId, day)!;
+    const exploitedDay = this.#past.advisories.exploitedDay(advisoryId, cut);
     return {
       fix_by: fixByDay(openedDay, severity),
-      accepted_until: this.#acceptances.untilOn(deploymentId, advisoryId, view.day),
-      criticality: this.#history.settingsOn(deploymentId, view.day).criticality,
+      accepted_until: this.#past.acceptances.untilOn(this.#deploymentId, advisoryId, day),
+      criticality: this.#criticality,
       severity,
-      isExploited: exploitedDay !== null && exploitedDay <= view.day,
+      isExploited: exploitedDay !== null && exploitedDay <= day,
     };
   }
 
   /**
    * The day of the first moment from which rule 2 has held without a break. This goes back through
-   * the scans and the advisory's terms, whichever of the two changed last. `earlier` ends the
-   * search: what was open then, and has held since, opened when it says.
+   * the scans and the advisory's terms, whichever of the two changed last.
    */
-  #openedDay(deploymentId: string, one: PastExposure, { day, cut }: View, earlier?: Openings): number {
-    const { advisory_id, installed, place } = one;
-    const { package: key } = installed.release;
-    const { scans } = this.#history.of(deploymentId);
-    const { terms } = this.#advisories.past(advisory_id);
-    let scanPlace = lastPlace(scans, day, cut);
-    let termsPlace = lastPlace(terms, day, Number.POSITIVE_INFINITY);
-    let version = installed.release.version;
+  openedDay({ advisory_id, installed }: PastExposure): number {
+    const { terms } = this.#past.advisories.past(advisory_id);
+    const track = this.#trackOf(installed);
+    let step = 0;
+    let here = track.at(step)!;
+    let termsPlace = lastPlace(terms, this.#view.day, ALL);
+    let saying = terms[termsPlace]!;
     for (;;) {
-      const scan = scans[scanPlace]!;
-      const saying: Terms = terms[termsPlace]!;
-      const since = isLater(scan, saying) ? scan : saying;
-      if (earlier && since.day <= earlier.day) return earlier.opened.get(advisory_id)!;
-      if (since === scan) {
-        scanPlace = earlierPlace(scans, scanPlace, cut);
-        const before = scans[scanPlace]?.versionOf(key, place);
-        if (scanPlace < 0) {
-          return this.#openedBefore.get(deploymentId)?.get(advisory_id) ?? scan.day;
-        }
-        if (before === undefined || !saying.coverage.has(before)) return scan.day;
-        version = before;
+      const isScanLater = isLater(here.scan, saying);
+      const since = isScanLater ? here.scan.day : saying.day;
+      if (this.#earlier && since <= this.#earlier.day) return this.#earlier.opened.get(advisory_id)!;
+      if (isScanLater) {
+        const before = track.at((step += 1));
+        if (!before) return this.#past.openedBefore(this.#deploymentId, advisory_id) ?? since;
+        if (before.version === undefined || !saying.coverage.has(before.version)) return since;
+        here = before;
       } else {
-        termsPlace -= 1;
-        if (termsPlace < 0 || !terms[termsPlace]!.coverage.has(version)) return saying.day;
+        const before = terms[(termsPlace -= 1)];
+        if (!before?.coverage.has(here.version!)) return since;
+        saying = before;
       }
     }
   }
+
+  #criticalityThen: number | null = null;
+
+  get #criticality(): number {
+    this.#criticalityThen ??= this.#past.history.settingsOn(
+      this.#deploymentId, this.#view.day,
+    ).criticality;
+    return this.#criticalityThen;
+  }
+
+  #trackOf({ release }: Installed): PackageTrack {
+    let track = this.#tracks.get(release.package);
+    if (!track) {
+      track = new PackageTrack(this.#scans, this.#place, this.#view.cut, release.package);
+      this.#tracks.set(release.package, track);
+    }
+    return track;
+  }
+}
+
+/** A scan, with the version of one package in it. */
+interface Step {
+  readonly scan: Scan;
+  readonly version: string | undefined;
+}
+
+/** The versions of one package in the scans before a place, latest first, read when needed. */
+class PackageTrack {
+  readonly #scans: readonly Scan[];
+  readonly #cut: number;
+  readonly #package: PackageKey;
+  readonly #steps: Step[] = [];
+  #next: number;
+  /** Where the package stood in the last scan: mostly it stands there in the one before too. */
+  #hint = 0;
+
+  constructor(scans: readonly Scan[], place: number, cut: number, name: PackageKey) {
+    this.#scans = scans;
+    this.#cut = cut;
+    this.#package = name;
+    this.#next = place;
+  }
+
+  at(step: number): Step | undefined {
+    while (this.#steps.length <= step && this.#next >= 0) {
+      const scan = this.#scans[this.#next]!;
+      const place = scan.placeOf(this.#package, this.#hint);
+      if (place >= 0) this.#hint = place;
+      this.#steps.push({ scan, version: scan.running[place]?.release.version });
+      this.#next = earlierPlace(this.#scans, this.#next, this.#cut);
+    }
+    return this.#steps[step];
+  }
+}
+
+function isSameCount(a: Counted, b: Counted): boolean {
+  return a.fix_by === b.fix_by && a.accepted_until === b.accepted_until &&
+    a.criticality === b.criticality && a.severity === b.severity;
 }

@@ -45,7 +45,7 @@ export class RiskSums {
     const count = (before?.count ?? 0) + sign;
     if (count === 0) this.#byDue.delete(key);
     else {
-      const weight = one.criticality * one.severity * (isExploited ? EXPLOITED_FACTOR : 1);
+      const weight = weightIn(one, false);
       this.#byDue.set(key, {
         fix_by,
         accepted_until,
@@ -62,6 +62,17 @@ export class RiskSums {
     this.#rows ??= [...this.#byDue.values()];
     return this.#rows;
   }
+}
+
+/** The weight of an exposure that is not accepted (section 11). */
+export function weightIn({ criticality, severity, isExploited }: Counted, isOverdue: boolean): number {
+  const factor = (isExploited ? EXPLOITED_FACTOR : 1) * (isOverdue ? OVERDUE_FACTOR : 1);
+  return criticality * severity * factor;
+}
+
+/** A summary without any exposure, to add to. */
+export function noSummary(day: number): { -readonly [Field in keyof Summary]: Summary[Field] } {
+  return { day, open_exposures: 0, overdue: 0, exploited_open: 0, risk: 0 };
 }
 
 /** The summary of a day on which these exposures are open (section 11). */
