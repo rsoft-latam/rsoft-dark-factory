@@ -206,6 +206,8 @@ export class Site {
     let steps = 0;
     const current = (): Move[] => made.map((at) => ({ shelf: this.shelves[at]!, to: this.moved[at]! }));
     const search = (): Move[] | null => {
+      const moves = current();
+      if (!afford(moves)) return null;
       if (!effort.step()) return null;
       steps += 1;
       if (steps > STEPS_BEFORE_NARROWING) {
@@ -218,8 +220,6 @@ export class Site {
           if (this.moved[other] === -1 && !this.#hasRoom(other)) return null;
         }
       }
-      const moves = current();
-      if (!afford(moves)) return null;
       const breach = this.#breach(made);
       if (!breach) return moves;
       if (made.length >= most) return null;
