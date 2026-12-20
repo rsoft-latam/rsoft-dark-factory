@@ -690,6 +690,34 @@ class Dashboard(unittest.TestCase):
         expect(self.page.locator("#past")).to_contain_text("end of day 7")
         self.agrees(day=7)
 
+    def test_what_was_known_before_a_takeover_cannot_be_read(self):
+        """A real stage-3 document of day 10: its days can be read, but not what was known on them."""
+        export = pathlib.Path(__file__).parent.parent / "contract" / "stage-3-export.json"
+        call("POST", "/_test/import", body=json.loads(export.read_text())["document"])
+        release("crane", "later", day=12)
+        self.opened()
+        self.look_back(3)
+        self.agrees(day=3)
+        now, then = self.page.get_by_label("what we know now"), self.page.get_by_label("what was known that day")
+        then.click()
+        expect(self.page.locator("#jump-error")).to_contain_text("What was known on day 3 cannot be read")
+        expect(now).to_be_checked()                                 # the choice goes back to what is shown
+        expect(self.page.locator("#past")).to_contain_text("As we know it now")
+        self.agrees(day=3)
+        self.page.locator("#jump").fill("11")
+        self.page.locator("#jump").press("Enter")
+        expect(self.page.locator("#past")).to_contain_text("end of day 11")
+        expect(self.page.locator("#jump-error")).to_be_hidden()
+        then.check()
+        expect(self.page.locator("#past")).to_contain_text("As it was known that day")
+        self.agrees(day=11, then=True)
+        self.page.locator("#jump").fill("9")                        # from there to a day of which it is not known
+        self.page.locator("#jump").press("Enter")
+        expect(self.page.locator("#jump-error")).to_contain_text("What was known on day 9 cannot be read")
+        expect(self.page.locator("#past")).to_contain_text("end of day 11")
+        expect(then).to_be_checked()
+        self.agrees(day=11, then=True)
+
     def test_what_brings_a_package_in(self):
         reset()
         for name in ("libz", "ring-a"):
