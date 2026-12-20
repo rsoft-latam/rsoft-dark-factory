@@ -2,7 +2,7 @@ import type { PackageKey } from '../versions/index.ts';
 import { isOpen } from './catalog.ts';
 import { Effort, Site } from './site.ts';
 import type { Choices, Move } from './site.ts';
-import type { Shelf } from './catalog.ts';
+import type { Catalogue, Shelf } from './catalog.ts';
 import { forecast } from './forecast.ts';
 import type { Forecast } from './forecast.ts';
 import type { PlanDeployment, PlanInput } from './types.ts';
@@ -106,8 +106,9 @@ interface Runner {
 
 /** Every lot that would save something. */
 export function lots(
-  input: PlanInput, shelves: ReadonlyMap<PackageKey, Shelf>, outlook: Outlook,
+  input: PlanInput, catalogue: Catalogue, outlook: Outlook,
 ): Offer {
+  const { shelves } = catalogue;
   const future = forecast(input, shelves);
   const single = totals(input, future, outlook.horizon);
   const shared = totals(input, future, outlook.sharedHorizon);
@@ -162,7 +163,7 @@ export function lots(
     else if (known.members.at(-1) !== deployment) known.members.push(deployment);
   };
   for (const [deployment, mine] of byDeployment) {
-    const site = new Site(deployment, shelves);
+    const site = new Site(deployment, catalogue);
     const choices = choicesFor(deployment);
     for (const shelf of mine.keys()) {
       const index = site.indexOf(shelf.name);

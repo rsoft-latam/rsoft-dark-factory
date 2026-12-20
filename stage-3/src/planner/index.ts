@@ -39,14 +39,15 @@ const JOIN_STEPS = 30_000;
 /** The day's plan: which upgrades to make with the slots available (spec §10). */
 export function plan(input: PlanInput): Upgrade[] {
   if (input.slots <= 0) return [];
-  const shelves = catalogue(input);
+  const known = catalogue(input);
+  const { shelves } = known;
   const latest = new Map(input.pastPlans.map((past) => [past.day % WEEK, past.slots]));
   // A day to come is expected to have the slots of the latest plan on the same day of the week.
   const expected = Array.from({ length: MOST_DAYS }, (_, ahead) =>
     (ahead === 0 ? input.slots : latest.get((input.day + ahead) % WEEK) ?? input.slots));
   const outlook = outlookFor(input, shelves, expected);
-  const offer = lots(input, shelves, outlook);
-  const draft = new Draft(input.slots, shelves);
+  const offer = lots(input, known, outlook);
+  const draft = new Draft(input.slots, known);
   const isOpenToday = ({ worth }: Lot, member: number): boolean => worth[member * outlook.days]! > 0;
   const winners = auction(offer.lots, expected.slice(0, outlook.days));
   pick(draft, winners.map(({ lot, bid }) => ({ lot, value: bid * lot.moves.length })), offer.saving, isOpenToday);

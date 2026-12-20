@@ -112,11 +112,35 @@ function needOf(shelf: Shelf | undefined, { package: name, range }: Requirement)
   };
 }
 
-const kept = new WeakMap<object, Map<PackageKey, Shelf>>();
+/** The shelves, and what the planner finds out about what deployments run, by what they run. */
+export interface Catalogue {
+  shelves: ReadonlyMap<PackageKey, Shelf>;
+  profiles: Map<string, unknown>;
+}
 
-/** The shelves of the input's state. They do not depend on the day, so they are made once for
- * a state. */
-export function catalogue(input: PlanInput): ReadonlyMap<PackageKey, Shelf> {
+const kept = new WeakMap<object, Catalogue>();
+
+/** What is found out about running releases holds until a release or a yank is added to the
+ * fleet's. Both only ever grow in number, and another fleet has another map of deployments. */
+const found = new WeakMap<object, { releases: number; yanks: number; profiles: Map<string, unknown> }>();
+
+function profilesOf({ deployments, releases: byPackage }: PlanInput): Map<string, unknown> {
+  let releases = 0;
+  let yanks = 0;
+  for (const all of byPackage.values()) {
+    releases += all.length;
+    for (const { yanked } of all) if (yanked) yanks += 1;
+  }
+  const known = found.get(deployments);
+  if (known?.releases === releases && known.yanks === yanks) return known.profiles;
+  const profiles = new Map<string, unknown>();
+  found.set(deployments, { releases, yanks, profiles });
+  return profiles;
+}
+
+/** The catalogue of the input's state. It does not depend on the day, so it is made once for a
+ * state. */
+export function catalogue(input: PlanInput): Catalogue {
   const known = kept.get(input.state);
   if (known) return known;
   const shelves = new Map<PackageKey, Shelf>();
@@ -159,6 +183,7 @@ export function catalogue(input: PlanInput): ReadonlyMap<PackageKey, Shelf> {
     const awaited = covers[count - 1] === 1 && !endless;
     shelf.hazards.push({ advisory, index, covers, runs, awaited });
   }
-  kept.set(input.state, shelves);
-  return shelves;
+  const made = { shelves, profiles: profilesOf(input) };
+  kept.set(input.state, made);
+  return made;
 }

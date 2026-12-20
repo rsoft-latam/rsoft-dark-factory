@@ -1,27 +1,27 @@
-import type { PackageKey } from '../versions/index.ts';
 import { isOpen } from './catalog.ts';
-import type { Shelf } from './catalog.ts';
+import type { Catalogue, Shelf } from './catalog.ts';
 import { Effort, Site, allNewer } from './site.ts';
 import type { Move } from './site.ts';
 import type { PlanDeployment, PlanInput, Upgrade } from './types.ts';
 
-/** The steps the searches of one plan may take together. */
-export const STEPS = 150_000;
+/** The steps the searches of one plan may take together. Generated quarters need a few
+ * hundred; only requirements made to be difficult come near. */
+const STEPS = 30_000;
 
 /** A plan being made: counts the slots its upgrades take (stage 2, Plans) and knows what is
  * moved on every deployment, so that rule 3 can be asked of any further move. */
 export class Draft {
   readonly upgrades: Upgrade[] = [];
   readonly slots: number;
-  readonly #shelves: ReadonlyMap<PackageKey, Shelf>;
+  readonly #catalogue: Catalogue;
   readonly #sites = new Map<string, Site>();
   /** The releases moved to whose slot other deployments share, by package. */
   readonly moving = new Map<Shelf, Set<number>>();
   #taken = 0;
 
-  constructor(slots: number, shelves: ReadonlyMap<PackageKey, Shelf>) {
+  constructor(slots: number, catalogue: Catalogue) {
     this.slots = slots;
-    this.#shelves = shelves;
+    this.#catalogue = catalogue;
   }
 
   get left(): number {
@@ -31,7 +31,7 @@ export class Draft {
   site(deployment: PlanDeployment): Site {
     let site = this.#sites.get(deployment.deployment_id);
     if (!site) {
-      site = new Site(deployment, this.#shelves);
+      site = new Site(deployment, this.#catalogue);
       this.#sites.set(deployment.deployment_id, site);
     }
     return site;
@@ -72,28 +72,30 @@ export class Draft {
   fill(input: PlanInput): void {
     const effort = new Effort(STEPS);
     for (const deployment of input.deployments.values()) {
-      if (this.left <= 0) return;
+      if (this.left <= 0) break;
       if (!isOpen(deployment, input.day)) continue;
       const site = this.site(deployment);
       for (const { index, closing } of site.closable()) {
-        if (this.left <= 0) return;
+        if (this.left <= 0) break;
         if (site.moved[index] !== -1) continue;
         const moves = this.#close(site, index, closing, effort);
         if (moves) this.add(site, moves);
       }
     }
-    if (effort.isSpent) {
-      console.log(`plan for day ${input.day}: the search for rule 4 was cut off after ${STEPS} steps`);
-    }
+    effort.report(input.day);
   }
 
   #close(site: Site, index: number, closing: Uint8Array, effort: Effort): Move[] | null {
-    const targets = allNewer(site.shelves[index]!, site.running[index]!).filter((at) => closing[at] === 1);
-    for (const most of [1, 2, 3, 30]) {
-      for (const to of targets) {
-        const moves = site.complete(index, to, most, allNewer, effort, this.affords);
-        if (moves) return moves;
-      }
+    const targets: number[] = [];
+    for (const to of site.reachable(index, effort).toReversed()) {
+      if (closing[to] === 0) continue;
+      const set = site.anySet(index, to, effort);
+      if (set && site.count === 0 && this.affords(set)) return [...set];
+      targets.push(to);
+    }
+    for (const to of targets) {
+      const moves = site.complete(index, to, site.shelves.length, allNewer, effort, this.affords);
+      if (moves) return moves;
     }
     return null;
   }

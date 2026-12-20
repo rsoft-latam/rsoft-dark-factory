@@ -36,7 +36,8 @@ export function quickPlan(input: PlanInput): Upgrade[] {
   const { day, slots, deployments } = input;
   if (slots <= 0) return [];
   const { jobs } = rankingFor(input);
-  const shelves = catalogue(input);
+  const known = catalogue(input);
+  const { shelves } = known;
   const open = new Set<string>();
   for (const deployment of deployments.values()) {
     if (isOpen(deployment, day)) open.add(deployment.deployment_id);
@@ -56,7 +57,7 @@ export function quickPlan(input: PlanInput): Upgrade[] {
     const lot: Lot = { moves, members, worth: new Float64Array(0) };
     return { lot, value: members.reduce((sum, member) => sum + Math.max(0, saving(member, moves)), 0) };
   });
-  const draft = new Draft(slots, shelves);
+  const draft = new Draft(slots, known);
   pick(draft, candidates, saving, () => true);
   draft.fill(input);
   return draft.upgrades;
