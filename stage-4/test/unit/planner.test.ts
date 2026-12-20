@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { catalogue } from '../../src/planner/catalog.ts';
 import { plan, quickPlan } from '../../src/planner/index.ts';
+import { outcomesOf } from '../../src/planner/outcomes.ts';
 import { startingPlan } from '../../src/planner/starting.ts';
 import type {
   PlanAdvisory, PlanDeployment, PlanExposure, PlanInput, PlanRelease, Requirement, Upgrade,
@@ -539,6 +541,45 @@ test('what a late report may have settled already comes after what is open for s
   }));
   const made = plan({ ...told, deployments, pastPlans, slots: 5, state: {} });
   assert.deepEqual(made.map((one) => one.deployment_id).sort(), ['far1', 'far2', 'near0', 'near1', 'near2']);
+});
+
+test('a team with hundreds of upgrades on a day, none of them made, leaves every estimate a chance', () => {
+  const told = history(8, () => true);
+  const others = ['near', 'far'];
+  const names = Array.from({ length: 400 }, (_, i) => `plain/q${i}`);
+  const releases = new Map([...told.releases, ...names.map((name) => [name,
+    ['1.0.0', '1.1.0'].map((version) => ({ version, day: 0, yanked: false, requires: [] }))] as const)]);
+  const packages = new Map(names.map((name) => [name, '1.0.0']));
+  // Either scans go on and show that nothing was made, or there are none.
+  for (const isHeard of [true, false]) {
+    const scans = Array.from({ length: isHeard ? 9 : 1 }, (_, day) => ({ day, received: day, packages }));
+    const silent: PlanDeployment = { ...told.deployments.get('near0')!, deployment_id: 'silent0', team_id: 'silent', packages, scans };
+    const all: PlanInput = {
+      ...told, releases, state: {}, deployments: new Map([...told.deployments, ['silent0', silent]]),
+      pastPlans: told.pastPlans.map((past) => ({ ...past, upgrades: [...past.upgrades,
+        ...names.map((name) => ({ deployment_id: 'silent0', package: name, version: '1.1.0' }))] })),
+    };
+    const without = outcomesOf(told, catalogue(told), () => {});
+    const estimates = outcomesOf(all, catalogue(all), () => {});
+    for (const team of [...others, 'silent']) {
+      for (let ahead = 0; ahead < 14; ahead += 1) {
+        const chance = estimates.isThere(team, ahead);
+        assert.ok(chance >= 0 && chance <= 1, `${team} in ${ahead} days: ${chance}`);
+      }
+    }
+    for (const deployment of all.deployments.values()) {
+      for (const name of deployment.packages.keys()) {
+        const chance = estimates.isCurrent(deployment, name);
+        assert.ok(chance >= 0 && chance <= 1, `${deployment.deployment_id} ${name}: ${chance}`);
+      }
+    }
+    assert.ok(estimates.isThere('silent', 0) < 0.5, 'it is taken to be away');
+    // How often teams leave is learned from all of them together, so the others move a little.
+    for (const team of others) {
+      const [one, other] = [estimates.isThere(team, 0), without.isThere(team, 0)];
+      assert.ok(Math.abs(one - other) < 0.05, `${team}: ${one}, and ${other} without it`);
+    }
+  }
 });
 
 test('a quick plan for the same open deployments and state is the same array', () => {

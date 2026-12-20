@@ -17,6 +17,8 @@ import type { PlanDeployment, PlanInput, PlanScan, Upgrade } from './types.ts';
 const DAYS_BACK = 45;
 /** The most days that a scan may be late (stage 4, Late scans). */
 const LATEST = 14;
+/** No day shows more surely than this that a team was away: at 0 nothing would be left to divide by. */
+const LEAST = 1e-300;
 /** Away for this many days or more is one state. */
 const LONGEST_AWAY = 14;
 /** What is assumed before anything is seen, and how many observations that counts for. */
@@ -86,7 +88,8 @@ export function outcomesOf(input: PlanInput, catalogue: Catalogue, pulse: Pulse)
   const model = new Model(attempts, days, lateShare, pulse);
   const pending = new Map<PlanDeployment, { ago: number; attempt: Attempt }[]>();
   for (const all of attempts.values()) {
-    for (let ago = days; ago >= 1; ago -= 1) {
+    // A report can no longer come for one from before: it is certain that nothing was made.
+    for (let ago = Math.min(days, LATEST); ago >= 1; ago -= 1) {
       for (const attempt of all[ago]!) {
         if (attempt.done !== null) continue;
         const known = pending.get(attempt.deployment);
@@ -190,7 +193,7 @@ class Model {
       const there: number[] = [];
       const gone: number[] = [];
       for (let ago = this.#days; ago >= 1; ago -= 1) {
-        there.push(all[ago]!.reduce((product, attempt) => product * this.#seen(attempt, ago), 1));
+        there.push(Math.max(LEAST, all[ago]!.reduce((product, attempt) => product * this.#seen(attempt, ago), 1)));
         // A team that is away carries out nothing.
         gone.push(all[ago]!.some(({ done }) => done !== null && done > 0) ? 1e-9 : 1);
       }
