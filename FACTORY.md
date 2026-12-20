@@ -78,6 +78,10 @@ What each flag is for:
   file in `mandates/` is exactly what the seat runs on.
 - `--git-author-name` gives every seat its own commit identity. Do not set a repo-local
   `user.name` in the result repository: it would hide who wrote what.
+  In the submitted run the commits carry `<seat>@band.local`, not the address in the
+  command above: in its first handoff the lead told every seat to commit with
+  `git -c user.name="<seat>" -c user.email="<seat>@band.local"`. The author names are
+  the seats' either way.
 - `--claude-strict-mcp-config` and `--claude-disallowed-tool Skill` keep the operator's
   personal MCP servers and skills out of the seats. `local_config` is needed to use a
   Claude subscription, and without these two flags it also brings in everything the

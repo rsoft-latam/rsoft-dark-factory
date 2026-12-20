@@ -9,6 +9,13 @@ Submission to the Dark Factory Hackathon (Starfield Labs + Band, December 2026).
 - **Result:** all four stages built, reviewed and frozen in one run of 4 hours 31 minutes,
   with one human message in the room: the dispatch.
 
+![The operations dashboard of stage 4](docs/dashboard-stage-4.png)
+
+*The dashboard of `stage-4/`, built by the `designer` seat. Screenshot taken by the
+operator after the run, with the service loaded with 60 days of a sample quarter from the
+kit's simulator. The same page looking at an earlier day:
+[docs/dashboard-stage-4-earlier-day.png](docs/dashboard-stage-4-earlier-day.png).*
+
 ## How to read this repository
 
 | Path | What it is | Written by |
@@ -17,11 +24,12 @@ Submission to the Dark Factory Hackathon (Starfield Labs + Band, December 2026).
 | `mandates/` | The standing instructions of each seat, exactly as the seats ran them | The operator, before the run |
 | `room.json` | The whole room of the submitted run, as downloaded from Band | Band |
 | `usage.json` | Models and token counts of the five seat sessions of the submitted run | `python -m harness usage` |
+| `docs/` | Two screenshots of the stage 4 dashboard, for this README | The operator, after the run |
 | `stage-1/` … `stage-4/` | One complete service per stage, each with its `Dockerfile`, `RUN.md` and `ARCHITECTURE.md` | The `builder`, `optimizer` and `designer` seats only |
 
 Nothing under `stage-N/` was written or edited by a person. The history up to `162dc54`
 is the band's, untouched: 95 commits, 37 by `builder`, 31 by `designer` and 27 by
-`optimizer`. The commits after it add only the files in the first four rows of the table.
+`optimizer`. The commits after it add only the files in the first five rows of the table.
 
 ## The run
 
