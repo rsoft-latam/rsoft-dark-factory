@@ -95,6 +95,13 @@ export default function (): void {
     assert.equal(asked[49].status, 201); // nothing can make the last day stale
   });
 
+  test('a larger fleet whose teams never carry out a plan still gets every upgrade it is owed', async () => {
+    // To a planner that learns from scans the teams look as if they were away. Rule 4 asks for
+    // the upgrades all the same, also from the plans that are made in a hurry.
+    const burst = await mixedBursts({ deployments: 80, packages: 16, advisories: 150, releases: 10, requests: 300, inFlight: 50 }, 11);
+    assert.deepEqual(burst.faults, []);
+  });
+
   for (const seed of [1, 2, 3]) {
     test(`seed ${seed}: plans in flight with scans and changes keep the rules, also after a reset and an import`, async () => {
       const burst = await mixedBursts({ deployments: 30, packages: 8, advisories: 40, releases: 8, requests: 150, inFlight: 50 }, seed);
