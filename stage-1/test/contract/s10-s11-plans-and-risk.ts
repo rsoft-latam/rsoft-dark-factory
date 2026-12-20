@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
+import { mixedBursts } from './mixed-burst.ts';
 import { Model } from './model.ts';
 import {
   TOKENS, advise, change, exploit, exposures, get, invalid, moveTo, ok, plan, post, refused, release, reset, scan, summary,
@@ -93,6 +94,13 @@ export default function (): void {
     assert.ok(planned > 0);
     assert.equal(asked[49].status, 201); // nothing can make the last day stale
   });
+
+  for (const seed of [1, 2, 3]) {
+    test(`seed ${seed}: plans in flight with scans and changes keep the rules, also after a reset and an import`, async () => {
+      const burst = await mixedBursts({ deployments: 30, packages: 8, advisories: 40, releases: 8, requests: 150, inFlight: 50 }, seed);
+      assert.deepEqual(burst.faults, []);
+    });
+  }
 
   test('only inside the windows, only newer released versions, only what runs', async () => {
     await release('libz', '0.9.0');
