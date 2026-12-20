@@ -94,7 +94,8 @@ const queries: QueryRoute[] = [
     method: "GET",
     path: ["summary"],
     roles: ["ops"],
-    answer: (service) => json(200, summarize(service.fleet)),
+    answer: (service) =>
+      json(200, service.untilChange("summary", () => summarize(service.fleet))),
   },
 ];
 

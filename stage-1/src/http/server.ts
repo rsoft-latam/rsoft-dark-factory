@@ -32,11 +32,11 @@ async function handle(service: Service, message: IncomingMessage, response: Serv
     console.error(`${message.method} ${message.url} failed:`, error);
     reply = FAILED;
   }
-  if (reply.text === "") {
+  if (reply.text.length === 0) {
     response.writeHead(reply.status).end();
     return;
   }
-  const bytes = Buffer.from(reply.text);
+  const bytes = typeof reply.text === "string" ? Buffer.from(reply.text) : reply.text;
   response.writeHead(reply.status, {
     "Content-Type": "application/json",
     "Content-Length": bytes.length,

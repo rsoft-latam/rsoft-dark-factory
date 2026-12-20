@@ -12,7 +12,7 @@ import { routes } from "./routes.ts";
 export interface Reply {
   readonly status: number;
   /** JSON, or empty. */
-  readonly text: string;
+  readonly text: string | Buffer;
 }
 
 const LONGEST_KEY = 200;

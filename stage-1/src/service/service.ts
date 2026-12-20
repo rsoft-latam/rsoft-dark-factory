@@ -45,6 +45,8 @@ export interface Setup {
 export class Service {
   readonly #journal: Journal;
   readonly #planner: Planner;
+  /** Results that stay right until the state changes: see `untilChange`. */
+  readonly #results = new Map<string, unknown>();
   #state: State = { fleet: new Fleet([], []), ledger: new Ledger() };
 
   /** Takes up the state the journal holds. */
@@ -85,8 +87,15 @@ export class Service {
     this.#replace({ fleet, ledger: new Ledger() });
   }
 
-  export(): string {
-    return writeDocument(this.#state);
+  /** The state as a document, in UTF-8. */
+  export(): Buffer {
+    return this.untilChange("export", () => Buffer.from(writeDocument(this.#state)));
+  }
+
+  /** Computes a result once and gives it again until the state changes. */
+  untilChange<Result>(name: string, compute: () => Result): Result {
+    if (!this.#results.has(name)) this.#results.set(name, compute());
+    return this.#results.get(name) as Result;
   }
 
   import(document: unknown): void {
@@ -108,6 +117,7 @@ export class Service {
   }
 
   #complete(entry: Entry): Answer {
+    this.#results.clear();
     const { caller, key, request } = entry;
     const answer = "effect" in entry ? applyEffect(this.fleet, entry.effect) : entry.refused;
     this.#state.ledger.add({ caller, key, request, answer });
@@ -116,6 +126,7 @@ export class Service {
 
   #replace(state: State): void {
     this.#journal.replace(writeDocument(state));
+    this.#results.clear();
     this.#state = state;
   }
 }

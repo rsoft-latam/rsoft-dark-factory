@@ -28,7 +28,7 @@ test("a service that starts again continues where the last answer left it", () =
   const folder = temporaryFolder();
   const before = lived(folder);
   const after = startService(folder);
-  assert.equal(after.export(), before.export());
+  assert.equal(after.export().toString(), before.export().toString());
   const repeated = send(after, planOfDay7, "the-plan");
   assert.equal(repeated.status, 201);
   assert.equal(repeated.body.plan.upgrades.length, 2);
@@ -39,31 +39,31 @@ test("a service that starts again continues where the last answer left it", () =
 test("a last line cut short is dropped, and the journal goes on after it", () => {
   const folder = temporaryFolder();
   const file = join(folder, "journal.ndjson");
-  const before = lived(folder).export();
+  const before = lived(folder).export().toString();
   appendFileSync(file, '{"caller":"ops","key":"half"');
   const second = startService(folder);
-  assert.equal(second.export(), before);
+  assert.equal(second.export().toString(), before);
   release(second, "2.0.0", 9);
   const third = startService(folder);
-  assert.equal(third.export(), second.export());
+  assert.equal(third.export().toString(), second.export().toString());
   truncateSync(file, readFileSync(file).length - 1);
-  assert.equal(startService(folder).export(), before);
+  assert.equal(startService(folder).export().toString(), before);
 });
 
 test("an import makes another service the same, durably, with the same retries", () => {
-  const document = JSON.parse(lived().export());
+  const document = JSON.parse(lived().export().toString());
   const folder = temporaryFolder();
   const other = freshService(folder);
   other.import(document);
-  assert.equal(other.export(), JSON.stringify(document));
-  assert.equal(startService(folder).export(), JSON.stringify(document));
+  assert.equal(other.export().toString(), JSON.stringify(document));
+  assert.equal(startService(folder).export().toString(), JSON.stringify(document));
   assert.equal(send(other, planOfDay7, "the-plan").status, 201);
   assert.throws(() => send(other, { ...planOfDay7, slots: 4 }, "the-plan"), Refusal);
 });
 
 test("an import of anything else is refused and changes nothing", () => {
   const service = lived();
-  const before = service.export();
+  const before = service.export().toString();
   const document = JSON.parse(before);
   const edited = { ...document, state: document.state.replace("A1", "A2") };
   const foreign = [null, [], {}, "x", 5, edited, { ...document, more: 1 },
@@ -71,7 +71,7 @@ test("an import of anything else is refused and changes nothing", () => {
   for (const one of foreign) {
     assert.throws(() => service.import(one), { code: "validation_failed" });
   }
-  assert.equal(service.export(), before);
+  assert.equal(service.export().toString(), before);
 });
 
 test("an answer is repeated as it was, whatever happened since", () => {

@@ -15,23 +15,40 @@ export function parseVersion(text: unknown): Version | null {
   return found ? [Number(found[1]), Number(found[2]), Number(found[3])] : null;
 }
 
+/** Comparing is most of the work of planning, so the components of known versions are kept. */
+const components = new Map<string, Version>();
+const MOST_KEPT = 50_000;
+
+function componentsOf(version: string): Version {
+  let known = components.get(version);
+  if (!known) {
+    const parsed = parseVersion(version);
+    if (!parsed) throw new Error(`not a version: ${version}`);
+    known = parsed;
+    if (components.size >= MOST_KEPT) components.clear();
+    components.set(version, known);
+  }
+  return known;
+}
+
+function compareComponents(a: Version, b: Version): number {
+  return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+}
+
 /** Negative when `a` is older than `b`, 0 when equal, positive when newer. Both are valid versions. */
 export function compareVersions(a: string, b: string): number {
-  if (a === b) return 0;
-  const left = a.split(".");
-  const right = b.split(".");
-  for (let i = 0; i < 3; i++) {
-    const difference = Number(left[i]) - Number(right[i]);
-    if (difference !== 0) return difference;
-  }
-  return 0;
+  return a === b ? 0 : compareComponents(componentsOf(a), componentsOf(b));
 }
 
 /** Whether a version is inside at least one of the ranges. */
 export function inRanges(version: string, ranges: readonly Range[]): boolean {
-  return ranges.some(
-    ({ introduced, fixed }) =>
-      (introduced === null || compareVersions(version, introduced) >= 0) &&
-      (fixed === null || compareVersions(version, fixed) < 0),
-  );
+  const own = componentsOf(version);
+  for (const { introduced, fixed } of ranges) {
+    const started =
+      introduced === null || compareComponents(own, componentsOf(introduced)) >= 0;
+    if (started && (fixed === null || compareComponents(own, componentsOf(fixed)) < 0)) {
+      return true;
+    }
+  }
+  return false;
 }
