@@ -27,7 +27,7 @@ export type * from './types.ts';
 const WEEK = 7;
 const MOST_DAYS = 14;
 const LONGEST_HORIZON = 28;
-const LONGEST_SHARED_HORIZON = 14;
+const LONGEST_SHARED_HORIZON = 21;
 /** Where slots are not short, the same upgrade soon gets another one, so what counts is only
  * this part of the days it would take to upgrade everything that is behind. */
 const TURN = 0.7;
