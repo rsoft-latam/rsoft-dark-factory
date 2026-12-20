@@ -1,7 +1,7 @@
 /**
- * The whole state as plain rows, and back. In a row a release, a deployment, a record of a
- * deployment and a list of sums are each their place in the list of their kind. Records and sums
- * are named from several rows but kept once.
+ * The whole state as plain rows, and back. In a row a release, a deployment, an advisory, a record
+ * of a deployment and a list of sums are each their place in the list of their kind. Records and
+ * sums are named from several rows but kept once.
  */
 import type { Answer, Form } from "../domain/answers.ts";
 import { planAnswer } from "../domain/answers.ts";
@@ -40,7 +40,7 @@ export interface Saved {
   deployments: [id: string, team: string, frozen: [from: number, until: number][]][];
   advisories: Advisory[];
   /** The open exposures. */
-  exposures: [deployment: number, advisory: string, openedDay: number, fixBy: number][];
+  exposures: [deployment: number, advisory: number, openedDay: number, fixBy: number][];
   plans: [day: number, slots: number, groups: [release: number, deployments: number[]][]][];
   tokens: [Caller, digest: string][];
   completed: [caller: string, key: string, request: string, AnswerRow][];
@@ -48,7 +48,7 @@ export interface Saved {
   /** Which record of its deployment held from which day on. The last one is the present. */
   noted: [day: number, record: number][];
   /** Exposures that were open before the first day. */
-  openedBefore: [deployment: number, advisory: string, openedDay: number][];
+  openedBefore: [deployment: number, advisory: number, openedDay: number][];
   sums: SumRow[][];
   notedSums: [day: number, sums: number][];
 }
@@ -56,6 +56,7 @@ export interface Saved {
 export function writeSnapshot({ fleet, ledger }: State): Saved {
   const releasePlace = new Map(fleet.catalog.published.map((one, place) => [one, place]));
   const deploymentPlace = new Map([...fleet.deployments.keys()].map((id, place) => [id, place]));
+  const advisoryPlace = new Map([...fleet.advisories.byId.keys()].map((id, place) => [id, place]));
   const installedRow = ({ release, written }: Installed): InstalledRow => {
     const place = releasePlace.get(release)!;
     return written === release.version ? place : [place, written];
@@ -85,7 +86,8 @@ export function writeSnapshot({ fleet, ledger }: State): Saved {
     ]),
     advisories: [...fleet.advisories.byId.values()],
     exposures: fleet.exposures.all().map((one) => [
-      deploymentPlace.get(one.deployment_id)!, one.advisory_id, one.opened_day, one.fix_by,
+      deploymentPlace.get(one.deployment_id)!, advisoryPlace.get(one.advisory_id)!,
+      one.opened_day, one.fix_by,
     ]),
     plans: Array.from(fleet.plans.values(), (plan) => [
       plan.day, plan.slots,
@@ -102,7 +104,7 @@ export function writeSnapshot({ fleet, ledger }: State): Saved {
       day, records.placeOf(value),
     ]),
     openedBefore: Array.from(fleet.history.notedOpenings(), ([id, advisory, day]) => [
-      deploymentPlace.get(id)!, advisory, day,
+      deploymentPlace.get(id)!, advisoryPlace.get(advisory)!, day,
     ]),
     notedSums: fleet.history.notedSums().map(({ day, value }) => [day, sums.placeOf(value)]),
     records: records.rows,
@@ -171,12 +173,13 @@ export function readSnapshot(saved: Saved): State {
     restoreRecord(fleet.deployments.get(record.deployment_id)!, record);
     fleet.history.noteDeployment(record, packagesOf(record.running), day);
   }
-  for (const [place, advisory_id, opened_day] of saved.openedBefore) {
+  for (const [place, advisory, opened_day] of saved.openedBefore) {
+    const { advisory_id } = saved.advisories[advisory]!;
     fleet.history.noteOpenedBefore(idOf[place]!, advisory_id, opened_day);
   }
-  for (const [place, advisory_id, opened_day, fix_by] of saved.exposures) {
+  for (const [place, advisory, opened_day, fix_by] of saved.exposures) {
     const { deployment_id, packages } = fleet.deployments.get(idOf[place]!)!;
-    const key = fleet.advisories.get(advisory_id)!.package;
+    const { advisory_id, package: key } = saved.advisories[advisory]!;
     fleet.exposures.restore({
       deployment_id, advisory_id, package: key, version: packages.get(key)!, opened_day, fix_by,
     });

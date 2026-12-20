@@ -131,8 +131,10 @@ export class Service {
   }
 
   #replace(state: State): void {
-    this.#journal.replace(writeDocument(state));
+    const document = writeDocument(state);
+    this.#journal.replace(document);
     this.#results.clear();
     this.#state = state;
+    this.untilChange("export", () => Buffer.from(document));
   }
 }

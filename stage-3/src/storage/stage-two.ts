@@ -34,6 +34,7 @@ export function fromStageTwo(saved: StageTwoSaved): Saved {
     ([, , criticality, windows, running, lastScanDay], place): RecordRow =>
       [place, criticality, windows, running, lastScanDay],
   );
+  const placeOf = new Map(saved.advisories.map((one, place) => [one.advisory_id, place]));
   /** Answers about deployments add their records to those of the present. */
   const answerRow = (row: StageTwoAnswerRow): AnswerRow => {
     if (row[0] !== "deployment") return row;
@@ -48,13 +49,17 @@ export function fromStageTwo(saved: StageTwoSaved): Saved {
     releases: saved.releases.map(([key, version, day, yanked]) => [key, version, day, yanked, []]),
     deployments: saved.deployments.map(([id, team, , , , , frozen]) => [id, team, frozen]),
     advisories: saved.advisories,
-    exposures: saved.exposures,
+    exposures: saved.exposures.map(([place, advisory, openedDay, fixBy]) => [
+      place, placeOf.get(advisory)!, openedDay, fixBy,
+    ]),
     completed: saved.completed.map(([caller, key, request, answer]) => [
       caller, key, request, answerRow(answer),
     ]),
     records,
     noted: saved.deployments.map((_, place) => [saved.day, place]),
-    openedBefore: saved.exposures.map(([place, advisory, openedDay]) => [place, advisory, openedDay]),
+    openedBefore: saved.exposures.map(([place, advisory, openedDay]) => [
+      place, placeOf.get(advisory)!, openedDay,
+    ]),
     sums: [],
     notedSums: [],
     plans: saved.plans,
