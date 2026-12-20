@@ -68,9 +68,12 @@ export function outcomesOf(input: PlanInput, catalogue: Catalogue): Outcomes {
   for (const plan of input.pastPlans) {
     const ago = day - plan.day;
     if (ago < 1 || ago > days) continue;
-    for (const [id, upgrades] of byDeployment(plan.upgrades)) {
-      const deployment = input.deployments.get(id);
-      if (!deployment) continue;
+    const groups = byDeployment(plan.upgrades);
+    // In the order of the deployments, so that sums and products come out the same in every copy
+    // of the state, whatever order a plan's upgrades are kept in.
+    for (const deployment of input.deployments.values()) {
+      const upgrades = groups.get(deployment.deployment_id);
+      if (!upgrades) continue;
       const scan = later.get(deployment)!.find((one) => one.day > plan.day);
       const done = scan ? upgrades.filter((upgrade) => isDone(catalogue, upgrade, scan)).length : null;
       let mine = attempts.get(deployment.team_id);
