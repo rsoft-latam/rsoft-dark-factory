@@ -246,7 +246,12 @@ async function quarter(seed: number, size: Size): Promise<void> {
   for (let i = 0; i < 3; i++) await scanOne(pick(ids), last - 14 + i < 0 ? last : last - 14 + i, somethingRuns()); // a late scan still finds its place
   for (let i = 0; i < 10; i++) await same(`seed ${seed}, imported, after late scans`, ...anyPair());
   ok(await send('POST', '/_test/import', undefined, { raw: text }), 204);
-  assert.deepEqual(await next(), here, `seed ${seed}: the plans after an export and import`);
+  const there = await next();
+  // Plans asked for one at a time come from the full planner, and only they are the same on both
+  // sides. The quick planner may use a ranking made up to 25 changes ago, which a copy does not
+  // have: its plans keep the rules and may still differ. QUICK_PLANS=1 says that the service under
+  // test was made to use it for every plan, which no setting of the service does.
+  if (process.env.QUICK_PLANS !== '1') assert.deepEqual(there, here, `seed ${seed}: the plans after an export and import`);
   assert.equal(search.skipped, 0, 'combinations were skipped');
 }
 

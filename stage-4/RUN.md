@@ -149,19 +149,30 @@ those deployments:
 plan for day 3: the search for rule 4 was cut off for 2 deployments
 ```
 
-## Many plans at once
+## When plans take too long
 
-Every request must be answered within a second, and requests are handled one after another. When more
-than 100 ms went into planning while other requests were waiting, the next plans come from a quicker
-planner, until nothing waits any more. They keep the same rules, but may choose less well. Each one
-leaves a line:
+Every request must be answered within a second, so the planner does not get all the time it might use.
+Some plans then come from a quicker planner. They keep the same rules, but may choose less well. Each one
+leaves a line that says why.
+
+**Many plans at once.** Requests are handled one after another. When more than 100 ms went into planning
+while other requests were waiting, the next plans come from the quicker planner, until nothing waits any
+more. This is normal when many plans are asked for together. A client that sends one request at a time
+never causes it:
 
 ```
 plan for day 38: using the quick planner, because planning took 105 ms while other requests were waiting
 ```
 
-This is normal when many plans are asked for together. A client that sends one request at a time never
-causes it. To look for it:
+**One plan that takes too long.** The usual planner gives up after 400 ms. On a machine with time to
+spare this should not happen. If it does often, the machine is overloaded or the fleet is unusually hard
+to plan:
+
+```
+plan for day 12: using the quick planner, because the full one had no answer after 412 ms
+```
+
+To look for both:
 
 ```sh
 docker logs exposure-4 2>&1 | grep 'using the quick planner'
