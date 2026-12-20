@@ -88,7 +88,6 @@ export default function (): void {
     await stale('/releases', { package: 'libz', version: '2.0.0', day: 4 }, TOKENS.feed);
     await stale('/advisories', advisoryBody('A2', { day: 4 }), TOKENS.feed);
     await stale('/advisories/A1/exploited', { day: 4 }, TOKENS.feed);
-    await stale('/deployments/d1/scans', { day: 4, packages: [] }, TOKENS.scanner);
     await stale('/deployments/d1/changes', { day: 4, criticality: 5 }, TOKENS.ops);
     await stale('/tokens', { team_id: 't1', token: 'tok-new', day: 4 }, TOKENS.ops);
     await stale('/plans', { day: 4, slots: 1 }, TOKENS.ops);

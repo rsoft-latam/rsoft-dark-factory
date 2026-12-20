@@ -151,6 +151,29 @@ export default function (): void {
     assert.deepEqual(await moves(2, 9), ['d1 app 1.2.0', 'd1 other 1.1.0']);
   });
 
+  for (const ecosystem of ['wren', 'heron', 'crane']) {
+    test(`${ecosystem}: the last slot is owed to a set that shares the others`, async () => {
+      // api can only move together with libz. libz on d1 takes the first slot; on d2 it joins that
+      // slot, so the pair on d2 costs the one slot that is left. Whatever moves opens something
+      // worse: only rule 4 asks for any of it.
+      const more = { ecosystem };
+      for (const v of ['1.0.0', '2.0.0']) await released('libz', v, [], more);
+      await released('api', '1.0.0', [['libz', range(null, '2.0.0')]], more);
+      await released('api', '2.0.0', [['libz', range('2.0.0', null)]], more);
+      await advise('A1', 'libz', '2.0.0', { ...more, severity: 1 });
+      await advise('A2', 'api', '2.0.0', { ...more, severity: 1 });
+      await advise('W1', 'libz', null, { ...more, severity: 100, ranges: [range('2.0.0', null)] });
+      await advise('W2', 'api', null, { ...more, severity: 100, ranges: [range('2.0.0', null)] });
+      await runs('d1', { libz: '1.0.0' }, 0, ecosystem);
+      await runs('d2', { libz: '1.0.0', api: '1.0.0' }, 0, ecosystem);
+      const joined = ['d1 libz 2.0.0', 'd2 api 2.0.0', 'd2 libz 2.0.0'];
+      const planned = await moves(0, 2);
+      assert.ok(planned.includes('d2 api 2.0.0') && planned.includes('d2 libz 2.0.0'), `both slots are owed: ${planned}`);
+      assert.deepEqual(await moves(1, 3), joined);
+      assert.deepEqual(await moves(2, 1), ['d1 libz 2.0.0']);          // the pair alone would take two
+    });
+  }
+
   for (const blockedBy of ['a-first', 'z-last']) {
     test(`many deployments that nothing can help do not keep the plan from helping others (${blockedBy})`, async () => {
       // Every blocked deployment runs libz, ten clients that could all follow it to 2.x, each in five

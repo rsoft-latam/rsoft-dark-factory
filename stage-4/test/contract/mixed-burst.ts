@@ -2,7 +2,7 @@
 //
 // Every request has a day of its own. A request is accepted only when its day is not below the
 // highest accepted one, so the accepted requests were carried out in the order of their days,
-// whatever order they arrived in. Replaying them in that order gives the state each plan was
+// whatever order they arrived in. The days are 15 apart, because a scan may be 14 days late. Replaying them in that order gives the state each plan was
 // answered for.
 import assert from 'node:assert/strict';
 import { TOKENS, get, ok, post, send, type DeploymentSeed, type Reply } from './client.ts';
@@ -13,12 +13,14 @@ import { ECOSYSTEMS } from './versions.ts';
 export interface Size { deployments: number; packages: number; advisories: number; releases: number; requests: number; inFlight: number }
 
 interface Advisory { advisory_id: string; key: Key; ranges: Range[]; severity: number; exploited_day: null }
+interface Acceptance { deployment_id: string; advisory_id: string; from: number; until: number }
 interface Fleet {
+  acceptances: Acceptance[];
   deployments: Map<string, Deployment>;
   releases: Map<Key, Release[]>;
   advisories: Map<Key, Advisory[]>;
 }
-interface Step { path: string; token: string; body: Record<string, unknown>; apply: (fleet: Fleet) => void; slots?: number; mayBe?: string }
+interface Step { path: string; token: string; body: Record<string, unknown>; apply: (fleet: Fleet) => void; slots?: number; mayBe?: string[] }
 
 /** Sends all, at most `inFlight` at a time, started in order. */
 async function together<T>(items: T[], inFlight: number, work: (item: T, index: number) => Promise<void>): Promise<void> {
@@ -31,11 +33,13 @@ async function together<T>(items: T[], inFlight: number, work: (item: T, index: 
   }));
 }
 
+const APART = 15;
+
 export class Burst {
   readonly size: Size;
   readonly below: (n: number) => number;
   readonly keys: Key[];
-  fleet: Fleet = { deployments: new Map(), releases: new Map(), advisories: new Map() };
+  fleet: Fleet = { acceptances: [], deployments: new Map(), releases: new Map(), advisories: new Map() };
   /** The days go on from here. */
   day = 0;
   /** Faults found, at most a few of them. */
@@ -65,10 +69,10 @@ export class Burst {
     return new Map(this.keys.filter(() => this.below(8) > 0).map((name) => [name, `1.${this.below(4)}.0`]));
   }
 
-  #advisory(): Advisory {
+  #advisory(isNew = true): Advisory {
     const fixed = this.below(8) === 0 ? null : `1.${1 + this.below(this.size.releases + 1)}.0`;
     return {
-      advisory_id: `A${this.next.advisory++}`, key: this.#pick(this.keys), severity: this.below(101), exploited_day: null,
+      advisory_id: isNew ? `A${this.next.advisory++}` : '', key: this.#pick(this.keys), severity: this.below(101), exploited_day: null,
       ranges: [{ introduced: null, fixed }],
     };
   }
@@ -97,6 +101,7 @@ export class Burst {
     }), 204);
     this.next = { advisory: 0, minor: this.size.releases };
     this.fleet = {
+      acceptances: [],
       deployments: new Map(deployments.map((d) => [d.deployment_id, { ...d, runs: new Map(), freezes: [] }])),
       releases: new Map(this.keys.map((key) => [key, Array.from({ length: this.size.releases }, (_, i) => this.#release(key, i))])),
       advisories: new Map(this.keys.map((key) => [key, []])),
@@ -123,7 +128,7 @@ export class Burst {
   }
 
   #step(day: number): Step {
-    const roll = this.below(23);
+    const roll = this.below(27);
     if (roll < 11) {
       const slots = this.#pick([0, 2, 5, 40, 300, 1000]);
       return { path: '/plans', token: TOKENS.ops, body: { day, slots }, apply: () => {}, slots };
@@ -145,6 +150,24 @@ export class Burst {
         apply: (fleet) => { (fleet.deployments.get(id) as Deployment).windows = windows; },
       };
     }
+    if (roll >= 23) {
+      // Any advisory: one that is withdrawn or does not touch the deployment is refused.
+      const advisory_id = `A${this.below(this.next.advisory)}`;
+      const path = `/advisories/${advisory_id}`;
+      const revise = (fleet: Fleet, change: (a: Advisory) => Advisory | null): void => {
+        for (const [key, all] of fleet.advisories) fleet.advisories.set(key, all.flatMap((a) => (a.advisory_id === advisory_id ? change(a) ?? [] : [a])));
+      };
+      if (roll === 23) {
+        const { ranges, severity } = this.#advisory(false);
+        return { path: `${path}/amendments`, token: TOKENS.feed, body: { day, ranges, severity }, mayBe: ['withdrawn', 'not_found'], apply: (fleet) => revise(fleet, (a) => ({ ...a, ranges, severity })) };
+      }
+      if (roll === 24) return { path: `${path}/withdrawal`, token: TOKENS.feed, body: { day }, mayBe: ['withdrawn', 'not_found'], apply: (fleet) => revise(fleet, () => null) };
+      const until = day + APART * this.below(12);
+      return {
+        path: '/acceptances', token: TOKENS.ops, body: { deployment_id: id, advisory_id, until, day }, mayBe: ['not_exposed'],
+        apply: (fleet) => { fleet.acceptances.push({ deployment_id: id, advisory_id, from: day, until }); },
+      };
+    }
     if (roll === 18) {
       const advisory = this.#advisory();
       return {
@@ -153,7 +176,7 @@ export class Burst {
       };
     }
     if (roll < 21) {
-      const freeze = { from: day + this.below(4), until: day + 4 + this.below(10) };
+      const freeze = { from: day + APART * this.below(4), until: day + APART * (4 + this.below(10)) };
       return {
         path: '/freezes', token: TOKENS.ops, body: { deployment_id: id, ...freeze, day },
         apply: (fleet) => { (fleet.deployments.get(id) as Deployment).freezes.push(freeze); },
@@ -163,7 +186,7 @@ export class Burst {
     if (roll === 21) {
       const version = `1.${this.below(this.size.releases)}.0`;
       return {
-        path: '/yanks', token: TOKENS.feed, body: { ...split(key), version, day }, mayBe: 'already_yanked',
+        path: '/yanks', token: TOKENS.feed, body: { ...split(key), version, day }, mayBe: ['already_yanked'],
         apply: (fleet) => { (fleet.releases.get(key)?.find((r) => r.version === version) as Release).yanked = true; },
       };
     }
@@ -176,7 +199,7 @@ export class Burst {
 
   /** One burst of plans and changes in flight together, then every plan checked. */
   async run(): Promise<void> {
-    const steps = Array.from({ length: this.size.requests }, () => this.#step(++this.day));
+    const steps = Array.from({ length: this.size.requests }, () => this.#step(this.day += APART));
     const replies: Reply[] = [];
     const key = (index: number): string => `${this.#tag}-${steps[index].body.day}-${index}`;
     await together(steps, this.size.inFlight, async (step, index) => {
@@ -189,7 +212,7 @@ export class Burst {
       const about = `day ${step.body.day} ${step.path}`;
       if (reply.status === 409 && reply.json?.error?.code === 'stale_time') {
         this.counts.stale++;
-      } else if (reply.status === 409 && reply.json?.error?.code === step.mayBe) {
+      } else if (step.mayBe?.includes(reply.json?.error?.code)) {
         this.counts.changes++;
       } else if (reply.status !== 200 && reply.status !== 201) {
         this.#fault(`${about}: ${reply.status} ${reply.text.slice(0, 200)}`);
@@ -215,9 +238,11 @@ export class Burst {
   }
 
   #check(about: string, day: number, slots: number, upgrades: Parameters<typeof planFaults>[3]): void {
-    const { deployments, releases, advisories } = this.fleet;
+    const { acceptances, deployments, releases, advisories } = this.fleet;
     const fleet = { releases, deployments: [...deployments.values()], advisories: [...advisories.values()].flat() };
-    for (const fault of planFaults(fleet, day, slots, upgrades)) this.#fault(`${about}: ${fault}`);
+    const covered = new Set(acceptances.filter((a) => a.from <= day && day <= a.until).map((a) => `${a.deployment_id}/${a.advisory_id}`));
+    const accepted = (d: string, a: string): boolean => covered.has(`${d}/${a}`);
+    for (const fault of planFaults(fleet, day, slots, upgrades, accepted)) this.#fault(`${about}: ${fault}`);
     this.counts.checked += upgrades.length;
   }
 
@@ -243,7 +268,7 @@ export async function mixedBursts(size: Size, seed: number): Promise<Burst> {
   ok(await send('POST', '/_test/import', undefined, { raw: saved.text }), 204);
   burst.fleet = saved.fleet;
   burst.next = saved.next;
-  burst.day = saved.day + 1000;                              // days no earlier burst has used
+  burst.day = saved.day + 100 * APART;                              // days no earlier burst has used
   await burst.run();
   assert.ok(burst.counts.plans > 0);
   return burst;

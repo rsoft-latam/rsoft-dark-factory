@@ -79,9 +79,14 @@ export default function (): void {
     // stale time before state
     refused(await post('/releases', { package: 'libz', version: '1.0.0', day: 1 }, { token: TOKENS.feed }), 409, 'stale_time');
     refused(await post('/advisories', advisoryBody('A1', { day: 1 }), { token: TOKENS.feed }), 409, 'stale_time');
+    await release('libz', '2.0.0', 20); // a scan may come up to 14 days late
     refused(
-      await post('/deployments/d1/scans', { day: 1, packages: [{ package: 'no', version: '1.0.0' }] }, { token: TOKENS.scanner }),
+      await post('/deployments/d1/scans', { day: 5, packages: [{ package: 'no', version: '1.0.0' }] }, { token: TOKENS.scanner }),
       409, 'stale_time',
+    );
+    refused(
+      await post('/deployments/d1/scans', { day: 6, packages: [{ package: 'no', version: '1.0.0' }] }, { token: TOKENS.scanner }),
+      409, 'unknown_release',
     );
     refused(await post('/tokens', { team_id: 't1', token: TOKENS.t2, day: 1 }, { token: TOKENS.ops }), 409, 'stale_time');
   });

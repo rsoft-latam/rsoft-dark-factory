@@ -6,11 +6,12 @@ import { compare as compareTexts, type Ecosystem } from './versions.ts';
 export interface Range { introduced: string | null; fixed: string | null }
 /** "heron/libz" */
 export type Key = string;
+type Covering = Pick<Advisory, 'advisory_id' | 'key' | 'ranges'>;
 export interface Advisory { advisory_id: string; key: Key; ranges: Range[]; severity: number; exploited_day: number | null }
 export interface Requirement { key: Key; range: Range }
 export interface Release { version: string; yanked: boolean; requires?: Requirement[] }
 export interface Freeze { from: number; until: number }
-export interface Deployment { deployment_id: string; criticality: number; windows: number[]; runs: Map<Key, string>; freezes: Freeze[]; last_scan_day?: number | null }
+export interface Deployment { deployment_id: string; criticality: number; windows: number[]; runs: Map<Key, string>; freezes: Freeze[] }
 export interface Upgrade { deployment_id: string; ecosystem: string; package: string; version: string }
 interface Open { opened_day: number; fix_by: number }
 
@@ -88,7 +89,7 @@ export class Model {
         if (!open || (ecosystem !== undefined && ecosystemOf(a.key) !== ecosystem)) continue;
         found.push({
           deployment_id: d.deployment_id, advisory_id: a.advisory_id, ...split(a.key), version: d.runs.get(a.key),
-          via: via(this.releases, d.runs, a.key),
+          via: via(this.releases, d.runs, a.key), accepted_until: null,
           ...open, exploited: a.exploited_day !== null, overdue: this.day > open.fix_by,
         });
       }
@@ -109,19 +110,6 @@ export class Model {
     };
   }
 
-  deployment(id: string) {
-    const d = this.deployments.find((x) => x.deployment_id === id) as Deployment;
-    return {
-      criticality: d.criticality, windows: d.windows, last_scan_day: d.last_scan_day ?? null,
-      packages: [...d.runs].sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, version]) => ({ ...split(key), version })),
-    };
-  }
-
-  /** This account as it is now, to be looked at later as the end of `day`. */
-  copy(): Model {
-    return Object.assign(new Model([]), structuredClone({ ...this }));
-  }
-
   faults(day: number, slots: number, upgrades: Upgrade[]): string[] {
     return planFaults(this, day, slots, upgrades);
   }
@@ -132,10 +120,15 @@ export function slotsTaken(upgrades: Upgrade[]): number {
   return new Set(upgrades.map((u) => `${u.ecosystem}/${u.package} ${u.version}${u.ecosystem === 'plain' ? ` ${u.deployment_id}` : ''}`)).size;
 }
 
-interface Fleet { releases: Map<Key, Release[]>; advisories: Iterable<Advisory>; deployments: Iterable<Deployment> }
+interface Fleet { releases: Map<Key, Release[]>; advisories: Iterable<Pick<Advisory, 'advisory_id' | 'key' | 'ranges'>>; deployments: Iterable<Deployment> }
+
+/** Whether the exposure of a deployment to an advisory is accepted on the plan's day. */
+export type Accepted = (deployment_id: string, advisory_id: string) => boolean;
 
 /** What is wrong with a plan under rules 3 and 4; empty when nothing is. */
-export function planFaults(fleet: Fleet, day: number, slots: number, upgrades: Upgrade[]): string[] {
+export function planFaults(
+  fleet: Fleet, day: number, slots: number, upgrades: Upgrade[], accepted: Accepted = () => false,
+): string[] {
   const faults: string[] = [];
   const deployments = new Map([...fleet.deployments].map((d) => [d.deployment_id, d]));
   const taken = new Set<string>();
@@ -166,7 +159,7 @@ export function planFaults(fleet: Fleet, day: number, slots: number, upgrades: U
     if (broken !== null) faults.push(`${d.deployment_id}: ${broken}`);
   }
   if (cost >= slots) return faults;
-  const byKey = new Map<Key, Advisory[]>();
+  const byKey = new Map<Key, Covering[]>();
   for (const a of fleet.advisories) byKey.set(a.key, [...(byKey.get(a.key) ?? []), a]);
   const links = new Map<Key, Set<Key>>();      // packages that some release connects by a requirement
   for (const [key, all] of fleet.releases) {
@@ -179,7 +172,7 @@ export function planFaults(fleet: Fleet, day: number, slots: number, upgrades: U
   for (const d of deployments.values()) {
     if (reachable(d) !== null) continue;
     const moved = new Map(upgrades.filter((u) => u.deployment_id === d.deployment_id).map((u) => [`${u.ecosystem}/${u.package}`, u.version]));
-    const found = closingSet(fleet.releases, links, byKey, d, moved, groups, slots - cost);
+    const found = closingSet(fleet.releases, links, byKey, d, moved, groups, slots - cost, accepted);
     if (found !== null) faults.push(`${cost} of ${slots} slots taken while ${d.deployment_id} could have ${found}`);
   }
   return faults;
@@ -209,15 +202,15 @@ export const search = { most: 20_000, skipped: 0 };
  * be looked at apart from each other: what closes an exposure in one group needs none of the rest.
  */
 function closingSet(
-  releases: Map<Key, Release[]>, links: Map<Key, Set<Key>>, advisories: Map<Key, Advisory[]>, d: Deployment, moved: Map<Key, string>, groups: Set<string>, free: number,
+  releases: Map<Key, Release[]>, links: Map<Key, Set<Key>>, advisories: Map<Key, Covering[]>, d: Deployment, moved: Map<Key, string>, groups: Set<string>, free: number, accepted: Accepted,
 ): string | null {
   const choices = new Map<Key, string[]>();
   for (const [key, runs] of d.runs) {
     if (moved.has(key)) continue;
     choices.set(key, (releases.get(key) ?? []).filter((r) => !r.yanked && compare(ecosystemOf(key), runs, r.version) < 0).map((r) => r.version));
   }
-  const closes = (key: Key, version: string): boolean => (advisories.get(key) ?? []).some((a) =>
-    inside(ecosystemOf(key), d.runs.get(key) as string, a.ranges) && !inside(ecosystemOf(key), version, a.ranges));
+  const closes = (key: Key, version: string): boolean => (advisories.get(key) ?? []).some((a) => !accepted(d.deployment_id, a.advisory_id)
+    && inside(ecosystemOf(key), d.runs.get(key) as string, a.ranges) && !inside(ecosystemOf(key), version, a.ranges));
   const left = new Set(choices.keys());
   for (const first of choices.keys()) {
     if (!left.has(first)) continue;

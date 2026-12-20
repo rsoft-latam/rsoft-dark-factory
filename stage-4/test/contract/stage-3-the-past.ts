@@ -33,7 +33,7 @@ export default function (): void {
 
   test('exposures, summary and deployments as they stood at the end of a day', async () => {
     await story();
-    const row = { deployment_id: 'd1', advisory_id: 'A1', ecosystem: 'plain', package: 'libz', version: '1.0.0', via: ['libz'], opened_day: 2, fix_by: 9, exploited: false, overdue: false };
+    const row = { deployment_id: 'd1', advisory_id: 'A1', ecosystem: 'plain', package: 'libz', version: '1.0.0', via: ['libz'], opened_day: 2, fix_by: 9, exploited: false, overdue: false, accepted_until: null };
     const again = { ...row, version: '1.1.0', opened_day: 9, fix_by: 16, exploited: true };
     const expected: [number, object[], number][] = [
       [0, [], 0], [1, [], 0], [2, [row], 3 * 90], [3, [row], 3 * 90], [4, [{ ...row, exploited: true }], 3 * 90 * 10], [5, [], 0], [8, [], 0],
@@ -125,7 +125,7 @@ export default function (): void {
       const plain = (row: object): object => ({ ecosystem: 'plain', ...row });
       const shown = async (query: string): Promise<void> => {
         assert.deepEqual((await get(`/summary${query}`)).json, before.shown.summary);
-        assert.deepEqual((await get(`/exposures${query}`)).json.exposures, before.shown.exposures.map((e) => ({ ...plain(e), via: [e.package] })));
+        assert.deepEqual((await get(`/exposures${query}`)).json.exposures, before.shown.exposures.map((e) => ({ ...plain(e), via: [e.package], accepted_until: null })));
       };
       await shown('');
       await shown(`?as_of=${day}`);

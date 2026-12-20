@@ -19,7 +19,7 @@ export default function (): void {
   test('an advisory is returned as it was published', async () => {
     const ranges = [{ introduced: '3.0.0', fixed: null }, { introduced: null, fixed: '1.2.0' }];
     const expected = {
-      advisory_id: 'A1', ecosystem: 'plain', package: 'not-released-yet', ranges, severity: 75, likelihood: 120, published_day: 3, exploited_day: null,
+      advisory_id: 'A1', ecosystem: 'plain', package: 'not-released-yet', ranges, severity: 75, likelihood: 120, published_day: 3, exploited_day: null, amended_day: null, withdrawn_day: null,
     };
     const reply = ok(await post('/advisories', advisoryBody('A1', { package: 'not-released-yet', ranges, day: 3 }), feed), 201);
     assert.deepEqual(reply.json, { advisory: expected });
