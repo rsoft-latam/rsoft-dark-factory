@@ -292,7 +292,7 @@ function verdictThen({ open_exposures, exploited_open, overdue }) {
 function showDay(day) {
   document.body.classList.toggle("is-past", day !== null);
   byId("past").hidden = day === null;
-  byId("look-back").hidden = day !== null;
+  byId("look-back").hidden = day !== null || shown === null || shown.presentDay === 0;
   byId("exploited-note").textContent = day === null ? "open, and attackers already use them" : "open, and attackers already used them";
   byId("day-label").textContent = day === null ? "Fleet day" : "Earlier day shown";
   byId("urgent-title").textContent = day === null ? "Fix these first" : "Exploited or overdue then";

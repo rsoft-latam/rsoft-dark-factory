@@ -1,4 +1,4 @@
-# Exposure, stage 2
+# Exposure, stage 3
 
 Tracks what an organization's deployments run, which advisories that exposes them to, and which
 upgrades to make each day. It is an HTTP API with a dashboard for the operations team.
@@ -8,14 +8,14 @@ upgrades to make each day. It is an HTTP API with a dashboard for the operations
 You need Docker. From this folder:
 
 ```sh
-docker build -t exposure-2 . && docker run -d --name exposure-2 -e PORT=8080 -p 8080:8080 exposure-2
+docker build -t exposure-3 . && docker run -d --name exposure-3 -e PORT=8080 -p 8080:8080 exposure-3
 ```
 
 It takes about 2 seconds to start, because it warms up before it opens its port, and longer when it has
 a lot of state to read back. Until then this prints an error; it is ready when this prints `200`:
 
 ```sh
-docker exec exposure-2 node -e "fetch('http://127.0.0.1:8080/health').then(r => console.log(r.status))"
+docker exec exposure-3 node -e "fetch('http://127.0.0.1:8080/health').then(r => console.log(r.status))"
 ```
 
 The service starts empty: it has no teams, deployments or tokens until `POST /_test/reset` gives it
@@ -41,16 +41,29 @@ The reset answers `204`. It replaces all state, so never send it to a service wh
 
 Open <http://localhost:8080/dashboard>, enter the ops token (`ops-token` in the example above) and choose
 "Open fleet". It shows how many exposures are exploited and overdue, in all and in each ecosystem, which
-ones to fix first, and the first 50 open exposures, of every ecosystem or of the one you choose. "Refresh" reads the fleet again; the page does
+ones to fix first, and the first 50 open exposures, of every ecosystem or of the one you choose. Where a
+vulnerable package was brought in by others, its row names the top-level ones. "Refresh" reads the fleet again; the page does
 not do so by itself. The token stays in the page and is gone when you reload it.
 
-## Taking over a stage-1 service
+"Look at an earlier day" shows the fleet as it stood at the end of that day. The page turns violet and
+keeps a bar in sight while it shows the past; "Back to the present" ends it.
 
-Export from the stage-1 service and import into this one. The quarter goes on where it was, with every
-package in the `plain` ecosystem:
+## Reading an earlier day
+
+`GET /exposures`, `GET /summary` and `GET /deployments/{id}` take `as_of`, a day up to the present one:
 
 ```sh
-curl -o state.json localhost:8081/_test/export      # the stage-1 service, here on port 8081
+curl 'localhost:8080/summary?as_of=0' -H 'authorization: Bearer ops-token'
+```
+
+## Taking over a stage-1 or stage-2 service
+
+Export from the earlier service and import into this one. The quarter goes on where it was. Packages of a
+stage-1 service are in the `plain` ecosystem, and releases of both stages require nothing. Earlier days
+can be read from the day of the export on, because the exported file has no history before it:
+
+```sh
+curl -o state.json localhost:8081/_test/export      # the earlier service, here on port 8081
 curl -i localhost:8080/_test/import -H 'content-type: application/json' --data-binary @state.json
 ```
 
@@ -69,12 +82,12 @@ exported file, away from people who should not see the fleet.
 
 In `/data` inside the container. It survives `docker restart` and `docker kill` followed by
 `docker start`. Removing the container removes it; to keep it longer, put it in a volume by adding
-`-v exposure-2-data:/data` to `docker run`.
+`-v exposure-3-data:/data` to `docker run`.
 
 ```sh
-docker logs exposure-2                                # what the service printed
-docker stop exposure-2 && docker start exposure-2     # stop and continue with the same state
-docker rm -f exposure-2                               # remove it, and the state with it
+docker logs exposure-3                                # what the service printed
+docker stop exposure-3 && docker start exposure-3     # stop and continue with the same state
+docker rm -f exposure-3                               # remove it, and the state with it
 ```
 
 ## When the planner fails
@@ -90,10 +103,18 @@ plan for day 3: using the starting policy, because the planner gave: <what went 
 Such a line means a defect in the planner. To look for them:
 
 ```sh
-docker logs exposure-2 2>&1 | grep 'using the starting policy'
+docker logs exposure-3 2>&1 | grep 'using the starting policy'
 ```
 
 No output means that it has not happened since the container was created.
+
+Another line is possible when requirements are very entangled: whether an unused slot could still close
+an exposure takes a search, and the search stops after a fixed number of steps. Every upgrade of that
+plan is still allowed, but a slot may have been left unused:
+
+```
+plan for day 3: the search for rule 4 was cut off after <number> steps
+```
 
 ## Many plans at once
 
@@ -110,7 +131,7 @@ This is normal when many plans are asked for together. A client that sends one r
 causes it. To look for it:
 
 ```sh
-docker logs exposure-2 2>&1 | grep 'using the quick planner'
+docker logs exposure-3 2>&1 | grep 'using the quick planner'
 ```
 
 ## Tests

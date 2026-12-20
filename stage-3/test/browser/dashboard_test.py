@@ -246,6 +246,7 @@ class Dashboard(unittest.TestCase):
         self.agrees()
         expect(self.page.locator("#empty-title")).to_have_text("No open exposures")
         self.assertFalse(self.page.locator("#urgent").is_visible())
+        expect(self.page.locator("#look-back")).to_be_hidden()      # day 0 has no earlier day
 
     def test_none_in_the_chosen_ecosystem(self):
         small_fleet()
