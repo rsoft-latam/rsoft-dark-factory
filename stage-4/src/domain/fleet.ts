@@ -247,13 +247,16 @@ export class Fleet {
    */
   #openingsBefore(deploymentId: string, day: number): Openings | undefined {
     const settledDay = this.day - LATEST_SCAN_DAYS - 1;
+    const today = new Map(
+      this.exposures.of(deploymentId).map((one) => [one.advisory_id, one.opened_day]),
+    );
     let settled = this.#settledOpenings.get(deploymentId);
     if (settledDay >= 0) {
-      settled = this.past.at(deploymentId, { day: settledDay, cut: ALL }, settled).openings();
+      settled = this.past.at(deploymentId, { day: settledDay, cut: ALL }, settled).openings(today);
       this.#settledOpenings.set(deploymentId, settled);
     }
     if (day === 0) return undefined;
-    return this.past.at(deploymentId, { day: day - 1, cut: ALL }, settled).openings();
+    return this.past.at(deploymentId, { day: day - 1, cut: ALL }, settled).openings(today);
   }
 
   // ---- exposures -----------------------------------------------------------------------

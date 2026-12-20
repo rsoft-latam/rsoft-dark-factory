@@ -219,9 +219,17 @@ export class DeploymentPast {
     return { deployment_id, advisory_id, package: key, version, opened_day, fix_by, accepted_until };
   }
 
-  openings(): Openings {
-    const opened = this.open().map((one) => [one.advisory_id, this.openedDay(one)] as const);
-    return { day: this.#view.day, opened: new Map(opened) };
+  /**
+   * The opening days of everything open in the view. `today` are those of the exposures that are
+   * open now: one that opened by the day shown has been open since, so it opened on the same day.
+   */
+  openings(today: ReadonlyMap<string, number> = new Map()): Openings {
+    const { day } = this.#view;
+    const opened = this.open().map((one) => {
+      const since = today.get(one.advisory_id);
+      return [one.advisory_id, since !== undefined && since <= day ? since : this.openedDay(one)] as const;
+    });
+    return { day, opened: new Map(opened) };
   }
 
   /** What the deployment adds to the summary of the view. */
