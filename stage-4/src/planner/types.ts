@@ -14,22 +14,35 @@ export interface PlanRelease {
   /** No plan may upgrade to it, but a deployment may still run it. */
   yanked: boolean;
 }
+/** With the ranges and the severity in force now. It may have been exploited since a day before
+ * the one on which that was told. Withdrawn advisories are left out. */
 export interface PlanAdvisory {
   advisory_id: string; package: PackageKey; ranges: readonly Range[];
   severity: number; likelihood: number; published_day: number; exploited_day: number | null;
+}
+/** A report of the scanner: what ran from `day` on, until the next scan by day. It was accepted
+ * when the highest accepted day was `received`, which is later than `day` for a late one. */
+export interface PlanScan {
+  day: number; received: number; packages: ReadonlyMap<PackageKey, string>;
 }
 export interface PlanDeployment {
   deployment_id: string; team_id: string; criticality: number; windows: readonly number[];
   packages: ReadonlyMap<PackageKey, string>; last_scan_day: number | null;
   /** Both days included. Past freezes may be left out, coming ones may not. */
   frozen: readonly { from: number; until: number }[];
+  /** Every scan of it, in the order they were accepted. */
+  scans: readonly PlanScan[];
 }
 export interface PlanExposure {
   deployment_id: string; advisory_id: string; package: PackageKey; version: string;
-  opened_day: number; fix_by: number;
+  opened_day: number;
+  /** By the advisory's severity now. */
+  fix_by: number;
+  /** The highest `until` of the acceptances that cover the plan's day. */
+  accepted_until: number | null;
 }
 export interface Upgrade { deployment_id: string; package: PackageKey; version: string }
-export interface PastPlan { day: number; slots: number }
+export interface PastPlan { day: number; slots: number; upgrades: readonly Upgrade[] }
 export interface PlanInput {
   day: number; slots: number;
   /** The same object for as long as nothing but the day, the slots and the past plans changes. */
