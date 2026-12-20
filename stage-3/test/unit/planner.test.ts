@@ -289,6 +289,67 @@ test('deployments that are hard to search take nothing from those that are not',
   for (const { arguments: [line] } of log.mock.calls) assert.match(line, /rule 4 was cut off for \d+ deployments/);
 });
 
+test('a set that joins what the plan already does is made with the last slot, or with none', () => {
+  const old: Requirement[] = [{ package: 'wren/lib', range: { introduced: null, fixed: '1.1.0' } }];
+  const recent: Requirement[] = [{ package: 'wren/lib', range: { introduced: '1.1.0', fixed: null } }];
+  const both = { 'wren/lib': '1.0.0', 'wren/client': '1.0.0' };
+  for (const slots of [2, 3]) {
+    const told = input({
+      day: 0, slots,
+      releases: { 'wren/lib': ['1.0.0', '1.1.0'], 'wren/client': ['1.0.0', '2.0.0'] },
+      requires: { 'wren/client 1.0.0': old, 'wren/client 2.0.0': recent },
+      advisories: [
+        { advisory_id: 'A1', package: 'wren/lib', ranges: below('1.1.0'), severity: 10 },
+        { advisory_id: 'A2', package: 'wren/lib', ranges: [{ introduced: '1.1.0', fixed: null }], severity: 100 },
+      ],
+      deployments: [{ id: 'd0', runs: { 'wren/lib': '1.0.0' } }, { id: 'd1', runs: both }, { id: 'd2', runs: both }],
+    });
+    for (const policy of [plan, quickPlan, startingPlan]) {
+      const made = policy({ ...told, state: {}, deployments: new Map(told.deployments) });
+      keepsTheRules(told, made);
+      // Two slots move both packages everywhere. With a third one left, all of that is owed.
+      assert.equal(slotsOf(made), 2, `${policy.name} with ${slots} slots`);
+      if (slots === 3) assert.equal(made.length, 5, `${policy.name} with ${slots} slots`);
+    }
+  }
+});
+
+test('rules 3 and 4 hold where sets share their slots and these run out', () => {
+  for (let seed = 1; seed <= 1500; seed += 1) {
+    const next = random(seed * 7919);
+    const names = ['wren/a', 'wren/b', 'wren/c', 'heron/a', 'plain/a'].slice(0, 3 + next(3));
+    const texts = ['1.0.0', '1.1.0', '2.0.0'];
+    const part = (): Range => [
+      { introduced: null, fixed: '1.1.0' }, { introduced: '1.1.0', fixed: null },
+      { introduced: '1.1.0', fixed: '2.0.0' }, { introduced: null, fixed: '2.0.0' },
+    ][next(4)]!;
+    const requires = Object.fromEntries(names.flatMap((name) => texts.map((text) =>
+      [`${name} ${text}`, names.filter((other) => other !== name && other.startsWith(name.slice(0, 4)) && next(2) === 0)
+        .map((other) => ({ package: other, range: part() }))])));
+    const told = input({
+      day: 0, slots: 1 + next(6),
+      releases: Object.fromEntries(names.map((name) => [name, texts])),
+      requires,
+      // Every way out opens something worse, so nothing is upgraded but for rule 4.
+      advisories: names.flatMap((name, i) => [
+        { advisory_id: `old${i}`, package: name, ranges: below(next(2) === 0 ? '1.1.0' : '2.0.0'), severity: 1 + next(20) },
+        ...(next(3) === 0 ? [] : [{ advisory_id: `new${i}`, package: name, ranges: [{ introduced: '1.1.0', fixed: null }], severity: 90 }]),
+      ]),
+      deployments: Array.from({ length: 2 + next(5) }, (_, i) => ({
+        id: `d${i}`, criticality: 1 + next(5),
+        runs: Object.fromEntries(names.filter(() => next(5) > 0).map((name) => [name, texts[next(4) === 0 ? 1 : 0]!])),
+      })),
+    });
+    for (const policy of [plan, quickPlan, startingPlan]) {
+      try {
+        keepsTheRules(told, policy({ ...told, state: {}, deployments: new Map(told.deployments) }));
+      } catch (error) {
+        throw new Error(`${policy.name}, fleet ${seed}, ${told.slots} slots`, { cause: error });
+      }
+    }
+  }
+});
+
 test('a quick plan for the same open deployments and state is the same array', () => {
   const told = bundle(3);
   const first = quickPlan({ ...told, day: 3 });

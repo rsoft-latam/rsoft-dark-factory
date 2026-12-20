@@ -90,7 +90,7 @@ export class Draft {
     const effort = { left: steps };
     let unclear = 0;
     for (const site of open.sort((a, b) => a.shelves.length - b.shelves.length)) {
-      if (this.left <= 1) break;
+      if (this.left <= 0) break;
       if (!this.#fillSets(site, effort)) unclear += 1;
     }
     report(input.day, unclear);
