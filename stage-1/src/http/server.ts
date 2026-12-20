@@ -4,6 +4,7 @@ import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { Service } from "../service/service.ts";
 import { respond } from "./app.ts";
 import type { Reply } from "./app.ts";
+import { RequestQueue } from "./queue.ts";
 import { receive } from "./request.ts";
 
 const FAILED: Reply = {
@@ -12,8 +13,9 @@ const FAILED: Reply = {
 };
 
 export function createHttpServer(service: Service): Server {
+  const queue = new RequestQueue(() => service.atRest());
   const server = createServer((message, response) => {
-    handle(service, message, response).catch((error: unknown) => {
+    handle(service, queue, message, response).catch((error: unknown) => {
       console.error("connection lost:", error);
       response.destroy();
     });
@@ -23,8 +25,14 @@ export function createHttpServer(service: Service): Server {
   return server;
 }
 
-async function handle(service: Service, message: IncomingMessage, response: ServerResponse) {
+async function handle(
+  service: Service,
+  queue: RequestQueue,
+  message: IncomingMessage,
+  response: ServerResponse,
+) {
   const request = await receive(message);
+  await queue.turn();
   let reply: Reply;
   try {
     reply = respond(service, request);

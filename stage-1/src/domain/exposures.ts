@@ -1,6 +1,6 @@
 /** Which deployments are exposed to which advisories: rule 2 and section 9. */
 import type { Advisory, Deployment, Exposure } from "./model.ts";
-import { compareText } from "./order.ts";
+import { compareText, lowerBound } from "./order.ts";
 
 /** The day by which an exposure that opens on `openedDay` must be fixed. */
 export function fixByDay(openedDay: number, severity: number): number {
@@ -23,77 +23,65 @@ export function weightOn(
 
 /** The open exposures of every deployment. */
 export class ExposureBook {
-  readonly #deploymentIds: readonly string[];
-  readonly #byDeployment = new Map<string, Map<string, Exposure>>();
-  /** Each deployment's exposures in advisory order, until they change. */
-  readonly #ordered = new Map<string, readonly Exposure[]>();
-  /** All of them in order, until any changes. */
+  /** In deployment order, and each list in advisory order. */
+  readonly #byDeployment: ReadonlyMap<string, Exposure[]>;
+  /** All of them in one list, until any changes. */
   #all: readonly Exposure[] | null = null;
 
   /** For the deployments with these ids, given in order. */
   constructor(deploymentIds: readonly string[]) {
-    this.#deploymentIds = deploymentIds;
-  }
-
-  /** Every open exposure, in deployment order and then advisory order. */
-  all(): readonly Exposure[] {
-    this.#all ??= this.#deploymentIds.flatMap((id) => this.of(id));
-    return this.#all;
+    this.#byDeployment = new Map(deploymentIds.map((id) => [id, []]));
   }
 
   /** The open exposures of a deployment, in advisory order. */
   of(deploymentId: string): readonly Exposure[] {
-    let list = this.#ordered.get(deploymentId);
-    if (!list) {
-      list = [...(this.#byDeployment.get(deploymentId)?.values() ?? [])].sort((a, b) =>
-        compareText(a.advisory_id, b.advisory_id),
-      );
-      this.#ordered.set(deploymentId, list);
-    }
-    return list;
+    return this.#byDeployment.get(deploymentId)!;
+  }
+
+  /** Every open exposure, in deployment order and then advisory order. Never changes later. */
+  all(): readonly Exposure[] {
+    this.#all ??= ([] as Exposure[]).concat(...this.#byDeployment.values());
+    return this.#all;
   }
 
   /** Puts back an exposure that was open when the state was saved. */
   restore(exposure: Exposure): void {
-    this.#open(exposure.deployment_id).set(exposure.advisory_id, exposure);
-    this.#changed(exposure.deployment_id);
+    this.#byDeployment.get(exposure.deployment_id)!.push(exposure);
+    this.#all = null;
   }
 
   /** Closes the exposure, if it is open. */
   close(deployment: Deployment, advisory: Advisory): void {
-    if (this.#open(deployment.deployment_id).delete(advisory.advisory_id)) {
-      this.#changed(deployment.deployment_id);
-    }
+    const { open, place, known } = this.#find(deployment, advisory);
+    if (!known) return;
+    open.splice(place, 1);
+    this.#all = null;
   }
 
   /** The exposure holds, at this version: opens it, or keeps it open from the day it opened. */
   hold(deployment: Deployment, advisory: Advisory, version: string, day: number): void {
-    const open = this.#open(deployment.deployment_id);
-    const known = open.get(advisory.advisory_id);
-    if (known) {
-      if (known.version === version) return;
-      open.set(advisory.advisory_id, { ...known, version });
-    } else {
-      open.set(advisory.advisory_id, {
-        deployment_id: deployment.deployment_id,
-        advisory_id: advisory.advisory_id,
-        package: advisory.package,
-        version,
-        opened_day: day,
-        fix_by: fixByDay(day, advisory.severity),
-      });
-    }
-    this.#changed(deployment.deployment_id);
-  }
-
-  #changed(deploymentId: string): void {
-    this.#ordered.delete(deploymentId);
+    const { open, place, known } = this.#find(deployment, advisory);
+    if (known?.version === version) return;
+    const exposure: Exposure = known
+      ? { ...known, version }
+      : {
+          deployment_id: deployment.deployment_id,
+          advisory_id: advisory.advisory_id,
+          package: advisory.package,
+          version,
+          opened_day: day,
+          fix_by: fixByDay(day, advisory.severity),
+        };
+    open.splice(place, known ? 1 : 0, exposure);
     this.#all = null;
   }
 
-  #open(deploymentId: string): Map<string, Exposure> {
-    let open = this.#byDeployment.get(deploymentId);
-    if (!open) this.#byDeployment.set(deploymentId, (open = new Map()));
-    return open;
+  /** The deployment's list, the exposure's place in it, and the exposure if it is open. */
+  #find(deployment: Deployment, advisory: Advisory) {
+    const open = this.#byDeployment.get(deployment.deployment_id)!;
+    const id = advisory.advisory_id;
+    const place = lowerBound(open, id, (one, wanted) => compareText(one.advisory_id, wanted));
+    const known = open[place]?.advisory_id === id ? open[place] : undefined;
+    return { open, place, known };
   }
 }

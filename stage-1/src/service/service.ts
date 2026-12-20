@@ -92,6 +92,11 @@ export class Service {
     return this.untilChange("export", () => Buffer.from(writeDocument(this.#state)));
   }
 
+  /** To be called when no request is waiting. */
+  atRest(): void {
+    this.#planning.renewBudget();
+  }
+
   /** Computes a result once and gives it again until the state changes. */
   untilChange<Result>(name: string, compute: () => Result): Result {
     if (!this.#results.has(name)) this.#results.set(name, compute());

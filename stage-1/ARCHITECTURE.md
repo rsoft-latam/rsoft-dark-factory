@@ -40,7 +40,9 @@ the planner throws or breaks a rule. A planner cannot make the service answer wi
 The planner gets `state`, an object that is replaced whenever a release, advisory, flag, scan or
 change is accepted. It may keep work for as long as `state` is the same object.
 
-Plans asked for together are made one after another, and the last must still be answered within a
-second. `domain/planning-budget.ts` therefore counts the time spent in the planner. When the last
-second holds more than 300 ms for the same state, or more than 700 ms in all, the next plan comes
-from the quick planner, and the log says so. Plans asked for one at a time do not get there.
+Requests are handled one after another, so when many come in together the last one waits for all
+the others, and it must still be answered within a second. `http/queue.ts` puts requests in a line
+and knows when none is waiting. `domain/planning-budget.ts` counts the time spent in the planner
+since then. Above 300 ms, plans come from the quick planner until the line is empty, and the log
+says so. A client that sends one request at a time always gets the full planner, however slow the
+machine is.

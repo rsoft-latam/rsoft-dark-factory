@@ -2,37 +2,28 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PlanningBudget } from "../../src/domain/planning-budget.ts";
 import { Planning } from "../../src/domain/planning.ts";
+import { RequestQueue } from "../../src/http/queue.ts";
 import { advise, freshService, release, scan, send } from "./support.ts";
 
 /** A clock that only moves when told, and a budget that reads it. */
 function clockwork() {
   const clock = { ms: 0 };
-  const budget = new PlanningBudget(() => clock.ms);
-  const spend = (state: object, ms: number) => budget.measure(state, () => { clock.ms += ms; });
-  return { clock, budget, spend };
+  return { clock, budget: new PlanningBudget(() => clock.ms) };
 }
 
-test("a burst of plans for one state exhausts the budget, and a second later it is free again", () => {
-  const { clock, budget, spend } = clockwork();
-  const state = {};
-  for (let i = 0; i < 3; i++) spend(state, 100);
-  assert.equal(budget.exhausted(state), null);
-  spend(state, 1);
-  assert.match(budget.exhausted(state)!, /same state/);
-  assert.equal(budget.exhausted({}), null);
-  clock.ms += 1_001;
-  assert.equal(budget.exhausted(state), null);
+test("the budget counts all planning until it is renewed", () => {
+  const { clock, budget } = clockwork();
+  const spend = (ms: number) => budget.measure(() => { clock.ms += ms; });
+  for (let i = 0; i < 3; i++) spend(100);
+  assert.equal(budget.isUsedUp, false);
+  clock.ms += 5_000;
+  spend(1);
+  assert.equal(budget.isUsedUp, true);
+  budget.renew();
+  assert.equal(budget.isUsedUp, false);
 });
 
-test("plans between changes exhaust it only when they fill most of the second", () => {
-  const { budget, spend } = clockwork();
-  for (let i = 0; i < 7; i++) spend({}, 100);
-  assert.equal(budget.exhausted({}), null);
-  spend({}, 1);
-  assert.match(budget.exhausted({})!, /701 ms of the last second/);
-});
-
-test("the quick planner takes over while the budget is exhausted, and says so", (t) => {
+test("the quick planner takes over once the budget is used up, and says so", (t) => {
   const log = t.mock.method(console, "log", () => {});
   const { clock, budget } = clockwork();
   const used: string[] = [];
@@ -42,11 +33,27 @@ test("the quick planner takes over while the budget is exhausted, and says so", 
   const planning = new Planning(slow, quick, budget);
   planning.choose(fleet, 0, 1);
   planning.choose(fleet, 1, 1);
-  clock.ms += 1_001;
+  planning.renewBudget();
   planning.choose(fleet, 2, 1);
   assert.deepEqual(used, ["full", "quick", "full"]);
   assert.equal(log.mock.callCount(), 1);
   assert.match(String(log.mock.calls[0]!.arguments[0]), /day 1: using the quick planner/);
+});
+
+test("the queue lets requests go one at a time, in order, and tells when none is left", async () => {
+  const seen: string[] = [];
+  let empty = () => {};
+  const queue = new RequestQueue(() => { seen.push("empty"); empty(); });
+  const untilEmpty = () => new Promise<void>((go) => { empty = go; });
+  const visit = async (name: string) => { await queue.turn(); seen.push(name); };
+  let end = untilEmpty();
+  visit("a");
+  visit("b").then(() => visit("c"));
+  await end;
+  end = untilEmpty();
+  visit("d");
+  await end;
+  assert.deepEqual(seen, ["a", "b", "c", "empty", "d", "empty"]);
 });
 
 test("the fleet's state is another object after every change but plans and tokens", () => {

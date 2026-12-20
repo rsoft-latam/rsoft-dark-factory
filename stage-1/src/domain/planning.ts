@@ -13,7 +13,7 @@ export class Planning {
   readonly #quickPlanner: Planner | null;
   readonly #budget: PlanningBudget;
 
-  /** The quick planner takes over while the budget is exhausted. Without one, there is no budget. */
+  /** The quick planner takes over once the budget is used up. Without one, there is no limit. */
   constructor(planner: Planner, quickPlanner: Planner | null = null, budget = new PlanningBudget()) {
     this.#planner = planner;
     this.#quickPlanner = quickPlanner;
@@ -35,13 +35,21 @@ export class Planning {
     return startingPlan(input).map(onlyUpgrade);
   }
 
+  /** To be called when no request is waiting: the next plan may take its time. */
+  renewBudget(): void {
+    this.#budget.renew();
+  }
+
   #plan(input: PlanInput): Upgrade[] {
-    const spent = this.#quickPlanner && this.#budget.exhausted(input.state);
-    if (this.#quickPlanner && spent) {
-      console.log(`plan for day ${input.day}: using the quick planner, because planning took ${spent}`);
+    if (this.#quickPlanner && this.#budget.isUsedUp) {
+      const spent = this.#budget.spent.toFixed(0);
+      console.log(
+        `plan for day ${input.day}: using the quick planner, because planning took ${spent} ms ` +
+          "while other requests were waiting",
+      );
       return this.#quickPlanner(input);
     }
-    return this.#budget.measure(input.state, () => this.#planner(input));
+    return this.#budget.measure(() => this.#planner(input));
   }
 }
 
