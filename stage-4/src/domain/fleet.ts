@@ -120,9 +120,10 @@ export class Fleet {
 
   /** Flags an advisory. When it was exploited before, the days since then are corrected. */
   flagExploited(advisoryId: string, exploitedDay: number, { day, seq }: Moment): void {
-    if (exploitedDay < day) {
+    const from = Math.max(exploitedDay, this.history.firstDay);
+    if (from < day) {
       const counted = [...this.deployments.keys()].flatMap((id) =>
-        this.past.countedDays(id, advisoryId, exploitedDay, day - 1),
+        this.past.countedDays(id, advisoryId, from, day - 1),
       );
       this.daySums.correctFlag(seq, counted);
     }

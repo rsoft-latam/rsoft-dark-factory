@@ -151,3 +151,23 @@ test("a document with a seal that fits but a state that cannot be read changes n
   }
   assert.equal(service.export().toString(), before);
 });
+
+test("after taking over a service an exploit can be found to have begun before its last day", () => {
+  for (const { name, document } of stages) {
+    const unflagged = { advisory_id: "A9", package: "libq", ranges: [{ introduced: null, fixed: null }] };
+    for (const service of copies(document)) {
+      const { day } = service.fleet;
+      const post = (url: string, token: string, body: object) =>
+        ask(service, "POST", url, { token, key: `${name}${url}`, body });
+      const feed = name === "stage-1" ? "feed-2" : "feed";
+      post("/advisories", feed, { ...unflagged, severity: 50, likelihood: 1, day });
+      const flag = { day: day + 3, since: day };
+      assert.equal(post("/advisories/A9/exploited", feed, flag).status, 200, name);
+      const { body } = read(service, `/summary?as_of=${day}`);
+      const { exposures } = read(service, `/exposures?as_of=${day}`).body;
+      const isOpen = exposures.filter((one: any) => one.advisory_id === "A9");
+      assert.ok(isOpen.every((one: any) => one.exploited));
+      assert.equal(body.exploited_open, exposures.filter((one: any) => one.exploited).length);
+    }
+  }
+});
