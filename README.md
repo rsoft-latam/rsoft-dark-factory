@@ -8,6 +8,8 @@ Submission to the Dark Factory Hackathon (Starfield Labs + Band, December 2026).
   `lead`, `builder`, `optimizer`, `designer`, `reviewer`.
 - **Result:** all four stages built, reviewed and frozen in one run of 4 hours 31 minutes,
   with one human message in the room: the dispatch.
+- **Video (3 min):** https://www.youtube.com/watch?v=r_nA2NcBvXk — the room, a handoff,
+  the stage 3 rejection, the final report and the dashboard in use.
 
 ![The operations dashboard of stage 4](docs/dashboard-stage-4.png)
 
