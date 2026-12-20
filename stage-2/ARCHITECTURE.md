@@ -8,10 +8,27 @@ point downwards in this list, never up.
 | `src/main.ts` | Reads the environment and starts the service. |
 | `src/http/` | The interface to other programs. `server.ts` sends and receives, `app.ts` takes a request through the checks in the order of spec §4, `routes.ts` lists every endpoint with its callers, `bodies.ts`, `queries.ts` and `fields.ts` validate input. No rule of the domain is here. |
 | `src/service/service.ts` | One request at a time: repeated key, decision, journal, change. Also reset, export and import. |
-| `src/storage/` | `journal.ts` is the file that survives a kill, `snapshot.ts` turns the whole state into text and back, `document.ts` seals that text as the export. |
-| `src/domain/` | The rules. `decide.ts` says whether a command is allowed and what it changes, `effects.ts` makes the change, `exposures.ts` opens and closes exposures and weighs them, `plan-rules.ts` checks rules 3 and 4, `ledger.ts` remembers completed requests. |
+| `src/storage/` | `journal.ts` is the file that survives a kill, `snapshot.ts` turns the whole state into rows and back, `document.ts` seals them as the export, `stage-one.ts` reads what a stage-1 service exported. |
+| `src/domain/` | The rules. `decide.ts` says whether a command is allowed and what it changes, `effects.ts` makes the change, `exposures.ts` opens and closes exposures and weighs them, `plan-rules.ts` checks rules 3 and 4, `slots.ts` counts the slots a plan takes, `ledger.ts` remembers completed requests. |
 | `src/planner/` | Chooses the day's upgrades. A pure function of `PlanInput` (`types.ts`); `starting.ts` is the policy of spec §14. |
-| `src/version.ts` | Versions and ranges, used by the domain and the planner. |
+| `src/versions/` | A file for each ecosystem, used by the domain and the planner. |
+| `src/dashboard/` | The page for the operations team. It reads the same HTTP API as everybody else. |
+
+## Packages and versions
+
+A package is one text inside the program, `<ecosystem>/<name>`. Requests are put together that way
+in `http/fields.ts`, and answers are taken apart in `domain/answers.ts`.
+
+Each ecosystem turns a version into a key, a text that sorts as the version does. So two writings
+of one version have equal keys, and no other code knows how an ecosystem orders its versions. The
+catalog finds a release by key. Rules and the planner use versions as they were released; only a
+deployment's `running` list also keeps what the scan wrote, and answers show that.
+
+## State from stage 1
+
+A stage-1 document is turned into rows of this stage, with every package in `plain`, and then read
+like any other. Answers given by the stage-1 service are marked, and are repeated without
+ecosystems, as they were.
 
 ## The life of a change
 
