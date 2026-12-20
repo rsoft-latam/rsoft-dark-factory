@@ -158,14 +158,14 @@ leaves a line that says why.
 **Many plans at once.** Requests are handled one after another. When more than 100 ms went into planning
 while other requests were waiting, the next plans come from the quicker planner, until nothing waits any
 more. This is normal when many plans are asked for together. A client that sends one request at a time
-never causes it:
+does not normally cause it, but on a slow machine a plan right after another one can be such a plan:
 
 ```
 plan for day 38: using the quick planner, because planning took 105 ms while other requests were waiting
 ```
 
-**One plan that takes too long.** The usual planner gives up after 400 ms. On a machine with time to
-spare this should not happen. If it does often, the machine is overloaded or the fleet is unusually hard
+**One plan that takes too long.** The usual planner gives up after 400 ms, or a little later on a slow
+machine. On a machine with time to spare this should not happen. If it does often, the machine is overloaded or the fleet is unusually hard
 to plan:
 
 ```
