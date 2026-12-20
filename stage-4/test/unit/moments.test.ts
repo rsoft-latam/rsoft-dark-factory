@@ -155,6 +155,17 @@ function shown({ fleet }: Service, asOf: number, known: number | null) {
   return { exposures: withoutVia, summary: summarize(fleet, view) };
 }
 
+/** What the planner may keep work about for as long as `state` is the same object. */
+function present({ fleet }: Service) {
+  const running = Array.from(fleet.deployments.values(), (one) => ({
+    ...one, scans: null, running: null, packages: [...one.packages],
+  }));
+  return [running, fleet.exposures.all(0), [...fleet.advisories.inForce.values()]];
+}
+
+/** How many late scans left the fleet of today as it was. */
+let kept = 0;
+
 for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
   test(`every day is shown as known at any time, random requests ${seed}`, () => {
     const random = generator(seed);
@@ -173,7 +184,13 @@ for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       const command = request(random, today);
       const needsAdvisory = ["exploited", "amendment", "withdrawal"].includes(command.type);
       if (needsAdvisory && !service.fleet.advisories.get((command as any).advisory_id)) continue;
+      const { state } = service.fleet;
+      const before = JSON.stringify(present(service));
       if (send(service, command).status >= 300) continue;
+      if (service.fleet.state === state) {
+        assert.equal(JSON.stringify(present(service)), before);
+        kept += 1;
+      }
       for (let day = today; day < service.fleet.day; day++) knownAt.set(day, accepted.length);
       accepted.push(command);
       const now = shown(service, service.fleet.day, null);
@@ -203,3 +220,7 @@ for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
     }
   });
 }
+
+test("a late scan that changes only the past leaves the planner's work right", () => {
+  assert.ok(kept > 20, `${kept}`);
+});

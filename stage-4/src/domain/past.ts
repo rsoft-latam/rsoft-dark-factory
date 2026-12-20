@@ -9,6 +9,7 @@ import { fixByDay } from "./exposures.ts";
 import type { History, Scan } from "./history.ts";
 import type { Exposure, Installed } from "./model.ts";
 import { ALL, earlierPlace, isLater, lastPlace } from "./moments.ts";
+import type { Moment } from "./moments.ts";
 import { compareText } from "./order.ts";
 import { noSummary, weightIn } from "./risk-sums.ts";
 import type { Counted, Summary } from "./risk-sums.ts";
@@ -78,17 +79,25 @@ export class Past {
 
   /**
    * How a deployment's exposure to one advisory counts between two days, as known now. The days
-   * without it are left out, and so is whether it was exploited.
+   * without it are left out, and so is whether it was exploited. `openSince` is the day on which
+   * the exposure opened that is there today, if there is one.
    */
-  countedDays(deploymentId: string, advisoryId: string, from: number, to: number): CountedDays[] {
+  countedDays(
+    deploymentId: string, advisoryId: string, from: number, to: number, openSince: number | undefined,
+  ): CountedDays[] {
     const { scans, settings } = this.history.of(deploymentId);
     const { package: key } = this.advisories.get(advisoryId)!;
+    const isUniform = this.#countsTheSame(deploymentId, advisoryId, from, to);
+    const allDays = (openedDay: (there: DeploymentPast) => number): CountedDays[] => {
+      const there = this.at(deploymentId, { day: from, cut: ALL });
+      const counted = there.counted(advisoryId, openedDay(there));
+      return [{ from, to, counted: { ...counted, isExploited: false } }];
+    };
+    if (isUniform && openSince !== undefined && openSince <= from) return allDays(() => openSince);
     const held = this.#heldThroughout(deploymentId, advisoryId, from, to);
     if (held === "never") return [];
-    if (held === "always") {
-      const there = this.at(deploymentId, { day: from, cut: ALL });
-      const opened = there.openedDay(there.exposureTo(advisoryId, key)!);
-      return [{ from, to, counted: { ...there.counted(advisoryId, opened), isExploited: false } }];
+    if (isUniform && held === "always") {
+      return allDays((there) => there.openedDay(there.exposureTo(advisoryId, key)!));
     }
     const starts = new Set([from]);
     for (const list of [scans, settings, this.advisories.past(advisoryId).terms]) {
@@ -119,9 +128,18 @@ export class Past {
     return found.filter((one) => one.from <= one.to);
   }
 
-  /** Whether an exposure held on all days between two, with nothing else changing, or on none. */
+  /** Whether nothing changes between two days in how an exposure counts while it is open. */
+  #countsTheSame(deploymentId: string, advisoryId: string, from: number, to: number): boolean {
+    const { settings } = this.history.of(deploymentId);
+    const { terms } = this.advisories.past(advisoryId);
+    const isSame = (list: readonly Moment[]) => lastPlace(list, from, ALL) === lastPlace(list, to, ALL);
+    const isAccepted = this.acceptances.of(deploymentId, advisoryId).length > 0;
+    return lastPlace(terms, from, ALL) >= 0 && isSame(terms) && isSame(settings) && !isAccepted;
+  }
+
+  /** Whether an exposure held at the end of all days between two, or of none of them. */
   #heldThroughout(deploymentId: string, advisoryId: string, from: number, to: number) {
-    const { scans, settings } = this.history.of(deploymentId);
+    const { scans } = this.history.of(deploymentId);
     const { package: key } = this.advisories.get(advisoryId)!;
     const { terms } = this.advisories.past(advisoryId);
     const place = lastPlace(terms, from, ALL);
@@ -137,10 +155,8 @@ export class Past {
       if (scan.day <= from) break;
     }
     if (holding === 0) return "never";
-    const isSetUpAnew = lastPlace(settings, from, ALL) !== lastPlace(settings, to, ALL);
-    const isAccepted = this.acceptances.of(deploymentId, advisoryId).length > 0;
     const startsLater = lastPlace(scans, from, ALL) < 0;
-    return others > 0 || isSetUpAnew || isAccepted || startsLater ? "sometimes" : "always";
+    return others > 0 || startsLater ? "sometimes" : "always";
   }
 }
 

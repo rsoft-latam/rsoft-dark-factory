@@ -55,8 +55,9 @@ export class Fleet {
   /** How many requests were accepted so far. */
   accepted = 0;
   /**
-   * Another object after every change to anything but the day, the plans and the tokens. What
-   * was worked out from the rest of the fleet is right for as long as this is the same object.
+   * Another object after every change to the fleet as it is today. The day, the plans and the
+   * tokens are no part of that, nor is a late scan that changes only the past. What was worked
+   * out from the fleet of today is right for as long as this is the same object.
    */
   state: object = {};
   /** For deployments with late scans, openings on a day that no later scan can change. */
@@ -122,9 +123,10 @@ export class Fleet {
   flagExploited(advisoryId: string, exploitedDay: number, { day, seq }: Moment): void {
     const from = Math.max(exploitedDay, this.history.firstDay);
     if (from < day) {
-      const counted = [...this.deployments.keys()].flatMap((id) =>
-        this.past.countedDays(id, advisoryId, from, day - 1),
-      );
+      const counted = [...this.deployments.keys()].flatMap((id) => {
+        const openSince = this.exposures.find(id, advisoryId)?.opened_day;
+        return this.past.countedDays(id, advisoryId, from, day - 1, openSince);
+      });
       this.daySums.correctFlag(seq, counted);
     }
     this.#revise(advisoryId, day, () => this.advisories.flag(advisoryId, exploitedDay, seq));
@@ -182,8 +184,9 @@ export class Fleet {
     );
     this.history.lists.push(running);
     const scan = new Scan(deployment.deployment_id, at, this.day, running);
-    if (at.day < this.day) this.#scanLate(deployment, scan);
-    else this.#scanNow(deployment, scan);
+    if (at.day === this.day) this.#scanNow(deployment, scan);
+    else if (!this.#scanLate(deployment, scan)) return;
+    this.state = {};
   }
 
   #scanNow(deployment: Deployment, scan: Scan): void {
@@ -214,9 +217,10 @@ export class Fleet {
 
   /**
    * Works out the days from the scan's on again, and corrects their sums by the difference. This
-   * stops on the first day that comes out as before: no later one can be another then.
+   * stops on the first day that comes out as before: no later one can be another then. Returns
+   * whether it went on until today.
    */
-  #scanLate(deployment: Deployment, scan: Scan): void {
+  #scanLate(deployment: Deployment, scan: Scan): boolean {
     const { deployment_id } = deployment;
     const start = this.#openingsBefore(deployment_id, scan.day);
     this.history.addScan(scan);
@@ -227,13 +231,14 @@ export class Fleet {
       const without = this.past.at(deployment_id, { day, cut: scan.seq }, lastWithout);
       last = there.openings();
       lastWithout = without.openings();
-      if (there.scan === without.scan && isSameOpenings(last, lastWithout)) return;
+      if (there.scan === without.scan && isSameOpenings(last, lastWithout)) return false;
       const change = addSummary(there.summary(last), -1, without.summary(lastWithout));
       this.daySums.correctDay({ seq: scan.seq, change });
     }
     restoreScan(deployment, this.history.scanOn(deployment_id, this.day, ALL)!);
     const now = this.past.at(deployment_id, { day: this.day, cut: ALL }, last);
     this.exposures.replace(deployment_id, now.listed().map((one) => now.complete(one)));
+    return true;
   }
 
   /**

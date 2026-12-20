@@ -39,7 +39,8 @@ export type Effect =
 /** Makes the change and returns the answer to the request that asked for it. */
 export function applyEffect(fleet: Fleet, effect: Effect): Answer {
   const answer = change(fleet, effect, fleet.accept(effect.day));
-  if (effect.type !== "plan" && effect.type !== "token") fleet.state = {};
+  // Not every scan changes the fleet of today: `recordScan` sees to it.
+  if (!["plan", "token", "scan"].includes(effect.type)) fleet.state = {};
   return answer;
 }
 
