@@ -1,4 +1,4 @@
-import { compareVersions, inRanges } from '../version.ts';
+import { catalogue, firstFree, hazardsOf } from './catalog.ts';
 import type { PlanExposure, PlanInput, Upgrade } from './types.ts';
 
 const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -6,25 +6,23 @@ const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0
 /** The policy of spec §14, to the letter. */
 export function startingPlan(input: PlanInput): Upgrade[] {
   const { day, slots } = input;
+  const shelves = catalogue(input);
+  const hazards = hazardsOf(shelves);
   const listed: { exposure: PlanExposure; weight: number; target: string }[] = [];
-  const targets = new Map<string, string | null>();
   for (const exposure of input.exposures) {
     const deployment = input.deployments.get(exposure.deployment_id);
-    const advisory = input.advisories.get(exposure.advisory_id);
-    if (!deployment || !advisory || !deployment.windows.includes(day % 7)) continue;
-    const key = `${exposure.version} ${exposure.advisory_id}`;
-    let target = targets.get(key);
-    if (target === undefined) {
-      const released = input.releases.get(exposure.package) ?? [];
-      target = released.find((release) => compareVersions(release.version, exposure.version) > 0
-        && !inRanges(release.version, advisory.ranges))?.version ?? null;
-      targets.set(key, target);
-    }
-    if (target === null) continue;
-    const exploited = advisory.exploited_day !== null && advisory.exploited_day <= day;
-    const weight = deployment.criticality * advisory.severity
+    const hazard = hazards.get(exposure.advisory_id);
+    const shelf = shelves.get(exposure.package);
+    const running = shelf?.position.get(exposure.version);
+    if (!deployment || !hazard || !shelf || running === undefined) continue;
+    if (!deployment.windows.includes(day % 7)) continue;
+    const free = firstFree(hazard, running);
+    if (free < 0) continue;
+    const { severity, exploited_day } = hazard.advisory;
+    const exploited = exploited_day !== null && exploited_day <= day;
+    const weight = deployment.criticality * severity
       * (exploited ? 10 : 1) * (day > exposure.fix_by ? 5 : 1);
-    listed.push({ exposure, weight, target });
+    listed.push({ exposure, weight, target: shelf.releases[free]!.version });
   }
   listed.sort((a, b) => b.weight - a.weight
     || byCodeUnit(a.exposure.deployment_id, b.exposure.deployment_id)

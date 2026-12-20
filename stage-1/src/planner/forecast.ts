@@ -15,8 +15,9 @@ export interface Forecast {
   /** The expected factor of spec §11 for exploitation, `ahead` days after the plan's day. */
   exploitation(advisory: PlanAdvisory, ahead: number): number;
   /** Expected severity x exploitation factor that new advisories add each day to the release
-   * `depth` behind the newest one of the package, for criticality 1. */
-  growth(name: string, depth: number): number;
+   * at each depth behind the newest one of the package, for criticality 1. Releases deeper
+   * than the last entry are as that one. */
+  growth(name: string): Float64Array;
 }
 
 /** Mean days from publication to exploitation, for an advisory that is ever exploited. The
@@ -103,10 +104,10 @@ export function forecast(input: PlanInput, shelves: ReadonlyMap<string, Shelf>):
       const later = stillToCome(advisory.likelihood / 1000, age, delay);
       return 1 + 9 * later * (1 - Math.exp(-ahead / delay));
     },
-    growth(name, depth) {
-      if (total === 0) return 0;
+    growth(name) {
+      if (total === 0) return new Float64Array(DEPTHS);
       const arrivals = ((counts.get(name) ?? 0) + 1) / (days + 1 / rate);
-      return arrivals * (burden / total) * share[Math.min(DEPTHS - 1, depth)]!;
+      return share.map((part) => arrivals * (burden / total) * part);
     },
   };
 }

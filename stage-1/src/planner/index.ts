@@ -1,9 +1,9 @@
 import { edge, settle } from './auction.ts';
 import type { Bidder } from './auction.ts';
-import { catalogue } from './catalog.ts';
+import { catalogue, firstFree, hazardsOf } from './catalog.ts';
 import type { Shelf } from './catalog.ts';
 import { forecast } from './forecast.ts';
-import type { PlanInput, Upgrade } from './types.ts';
+import type { PlanExposure, PlanInput, Upgrade } from './types.ts';
 
 export type * from './types.ts';
 
@@ -118,23 +118,33 @@ function bids(
     ones[ahead + 1] = ones[ahead]! + fade;
     ramp[ahead + 1] = ramp[ahead]! + fade * ahead;
   }
-  const load = new Map<string, Float64Array>();
+  const span = H + 1;
+  const load = new Float64Array(input.advisories.size * span);
+  const order = new Map<string, number>();
   for (const advisory of input.advisories.values()) {
-    const sum = new Float64Array(H + 1);
+    const base = order.size * span;
+    order.set(advisory.advisory_id, order.size);
     for (let ahead = 0; ahead < H; ahead += 1) {
-      sum[ahead + 1] = sum[ahead]!
+      load[base + ahead + 1] = load[base + ahead]!
         + T.fade ** ahead * advisory.severity * future.exploitation(advisory, ahead);
     }
-    load.set(advisory.advisory_id, sum);
   }
 
-  const dues = new Map<string, Map<string, number>>();
+  // The first day ahead on which an exposure is overdue, by advisory: for one that would open
+  // today, and, deployment by deployment, for those open already.
+  const fresh = new Int32Array(order.size);
+  for (const { advisory, index } of hazardsOf(shelves).values()) {
+    fresh[index] = Math.min(H, daysToFix(advisory.severity) + 1);
+  }
+  const late = new Int32Array(order.size);
+  const exposed = new Map<string, PlanExposure[]>();
   for (const exposure of input.exposures) {
-    let mine = dues.get(exposure.deployment_id);
-    if (!mine) dues.set(exposure.deployment_id, mine = new Map());
-    mine.set(exposure.advisory_id, exposure.fix_by);
+    const mine = exposed.get(exposure.deployment_id);
+    if (mine) mine.push(exposure);
+    else exposed.set(exposure.deployment_id, [exposure]);
   }
 
+  const risings = new Map<string, Float64Array>();
   const moves: Move[] = [];
   for (const deployment of input.deployments.values()) {
     const { criticality, windows } = deployment;
@@ -142,54 +152,68 @@ function bids(
     starts.forEach((start, period) => {
       if (period >= T.days || windows.includes((day + start) % 7)) open.push(period);
     });
-    const mine = dues.get(deployment.deployment_id);
+    late.set(fresh);
+    for (const exposure of exposed.get(deployment.deployment_id) ?? []) {
+      late[order.get(exposure.advisory_id)!] = Math.max(0, Math.min(H, exposure.fix_by + 1 - day));
+    }
+    const choice = starts.map((_, period) => open.indexOf(period));
+    const ahead = open.map((period) => Math.min(H, starts[period]!));
     for (const [name, version] of deployment.packages) {
       const shelf = shelves.get(name);
       const running = shelf?.position.get(version);
       if (!shelf || running === undefined || running >= shelf.releases.length - 1) continue;
       const newest = shelf.releases.length - 1;
+      let rising = risings.get(name);
+      if (!rising) {
+        rising = future.growth(name).map((growth) => T.unknown * growth);
+        risings.set(name, rising);
+      }
+      const deepest = rising.length - 1;
 
       // What each newer release would cost until the horizon, and the one that costs least;
       // of equals, the newest.
-      const late: number[] = [];
-      const cost = new Float64Array(newest + 1);
-      for (const { advisory, covers } of shelf.hazards) {
-        const due = mine?.get(advisory.advisory_id) ?? day + daysToFix(advisory.severity);
-        const from = Math.max(0, Math.min(H, due + 1 - day));
-        late.push(from);
-        const sum = load.get(advisory.advisory_id)!;
-        const weight = sum[H]! + 4 * (sum[H]! - sum[from]!);
-        for (let at = running; at <= newest; at += 1) if (covers[at] === 1) cost[at]! += weight;
+      const cost = new Float64Array(newest + 2);
+      for (const { index, runs } of shelf.hazards) {
+        if (runs.length === 0 || runs.at(-1)! <= running) continue;
+        const base = index * span;
+        const whole = load[base + H]!;
+        const weight = whole + 4 * (whole - load[base + late[index]!]!);
+        for (let i = 0; i < runs.length; i += 2) {
+          cost[runs[i]!]! += weight;
+          cost[runs[i + 1]!]! -= weight;
+        }
       }
-      for (let at = running; at <= newest; at += 1) {
-        cost[at]! += T.unknown * future.growth(name, newest - at) * ramp[H]!;
+      let sum = 0;
+      for (let at = 0; at <= newest; at += 1) {
+        sum += cost[at]!;
+        cost[at] = sum + rising[Math.min(deepest, newest - at)]! * ramp[H]!;
       }
       let target = newest;
       for (let at = newest - 1; at > running; at -= 1) if (cost[at]! < cost[target]!) target = at;
       if (cost[target]! >= cost[running]!) continue;
 
-      const growthNow = T.unknown * future.growth(name, newest - running);
-      const growthThen = T.unknown * future.growth(name, newest - target);
+      const growthNow = rising[Math.min(deepest, newest - running)]!;
+      const growthThen = rising[Math.min(deepest, newest - target)]!;
       const worth = new Float64Array(open.length);
       for (let i = 0; i < open.length; i += 1) {
-        const start = Math.min(H, starts[open[i]!]!);
+        const start = ahead[i]!;
         const after = ramp[H]! - ramp[start]!;
         worth[i] = growthNow * after - growthThen * (after - start * (ones[H]! - ones[start]!));
       }
-      shelf.hazards.forEach(({ advisory, covers, awaited }, index) => {
+      for (const { index, covers, awaited } of shelf.hazards) {
         const now = covers[running]!;
         const then = covers[target]!;
-        if (now === 0 && then === 0) return;
-        if (now === then && !awaited) return;
-        const sum = load.get(advisory.advisory_id)!;
-        for (let i = 0; i < open.length; i += 1) {
-          const start = Math.min(H, starts[open[i]!]!);
+        if (now === then && (now === 0 || !awaited)) continue;
+        const base = index * span;
+        const whole = load[base + H]!;
+        const due = late[index]!;
+        for (let i = 0; i < worth.length; i += 1) {
+          const start = ahead[i]!;
           const left = awaited && then === 1 ? Math.exp(-start / T.release) : then;
-          const weight = sum[H]! - sum[start]!
-            + 4 * (sum[H]! - sum[Math.max(start, late[index]!)]!);
-          worth[i]! += (now - left) * weight;
+          worth[i]! += (now - left) * (whole - load[base + start]!
+            + 4 * (whole - load[base + (start > due ? start : due)]!));
         }
-      });
+      }
       for (let i = 0; i < worth.length; i += 1) worth[i]! *= criticality;
       moves.push({
         pair: pairOf(deployment.deployment_id, name),
@@ -199,6 +223,7 @@ function bids(
           version: shelf.releases[target]!.version,
         },
         periods: open,
+        choice,
         worth,
       });
     }
@@ -211,22 +236,16 @@ function bids(
 function closable(
   input: PlanInput, shelves: ReadonlyMap<string, Shelf>,
 ): Map<string, Upgrade> {
-  const hazards = new Map(
-    [...shelves.values()].flatMap((shelf) => shelf.hazards)
-      .map((hazard) => [hazard.advisory.advisory_id, hazard]));
+  const hazards = hazardsOf(shelves);
   const found = new Map<string, Upgrade>();
   for (const { deployment_id, advisory_id, package: name, version } of input.exposures) {
     const pair = pairOf(deployment_id, name);
     if (found.has(pair)) continue;
     if (!input.deployments.get(deployment_id)?.windows.includes(input.day % 7)) continue;
     const shelf = shelves.get(name)!;
-    const { covers, tail } = hazards.get(advisory_id)!;
-    const running = shelf.position.get(version)!;
-    if (tail <= running) continue;
-    let at = running + 1;
-    while (at < covers.length && covers[at] === 1) at += 1;
-    if (at < covers.length) {
-      found.set(pair, { deployment_id, package: name, version: shelf.releases[at]!.version });
+    const free = firstFree(hazards.get(advisory_id)!, shelf.position.get(version)!);
+    if (free >= 0) {
+      found.set(pair, { deployment_id, package: name, version: shelf.releases[free]!.version });
     }
   }
   return found;
