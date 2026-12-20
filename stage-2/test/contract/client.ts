@@ -10,6 +10,7 @@ const agent = new http.Agent({ keepAlive: true, maxSockets: 64 });
 
 export interface Reply {
   status: number;
+  headers: http.IncomingHttpHeaders;
   text: string;
   // Parsed body; undefined when the body is not JSON.
   json: any;
@@ -48,7 +49,7 @@ export function send(method: string, path: string, body: unknown, options: Optio
           } catch {
             json = undefined;
           }
-          resolve({ status: response.statusCode ?? 0, text: received, json });
+          resolve({ status: response.statusCode ?? 0, headers: response.headers, text: received, json });
         });
       },
     );
@@ -158,7 +159,7 @@ export const scan = async (id: string, day: number, packages: Record<string, str
 export const change = async (id: string, body: Record<string, unknown>): Promise<Reply> =>
   ok(await post(`/deployments/${encodeURIComponent(id)}/changes`, body, { token: TOKENS.ops }), 200);
 
-export const plan = async (day: number, slots: number): Promise<{ deployment_id: string; package: string; version: string }[]> =>
+export const plan = async (day: number, slots: number): Promise<{ deployment_id: string; ecosystem: string; package: string; version: string }[]> =>
   ok(await post('/plans', { day, slots }, { token: TOKENS.ops }), 201).json.plan.upgrades;
 
 export const exposures = async (query = '', token: string = TOKENS.ops) =>

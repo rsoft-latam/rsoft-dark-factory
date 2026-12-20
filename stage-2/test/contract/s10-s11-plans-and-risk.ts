@@ -18,7 +18,7 @@ export default function (): void {
     await scan('d1', 4, { libz: '1.0.0' });
     const reply = ok(await post('/plans', { day: 7, slots: 12 }, ops), 201);
     assert.deepEqual(reply.json, {
-      plan: { day: 7, slots: 12, upgrades: [{ deployment_id: 'd1', package: 'libz', version: '1.2.0' }] },
+      plan: { day: 7, slots: 12, upgrades: [{ deployment_id: 'd1', ecosystem: 'plain', package: 'libz', version: '1.2.0' }] },
     });
     assert.equal((await summary()).day, 7);
   });
@@ -63,9 +63,9 @@ export default function (): void {
       deployment_id: `d${i}`, team_id: 't1', criticality: 1 + (i % 5), windows: i % 4 === 0 ? [0, 1, 2, 3, 4, 5, 6] : [i % 7, (i + 3) % 7],
     }));
     await reset({ deployments: seeds });
-    const model = new Model(seeds.map((d) => ({ ...d, runs: new Map<string, string>() })));
+    const model = new Model(seeds.map((d) => ({ ...d, runs: new Map<string, string>(), freezes: [] })));
     for (const name of packages) for (const version of versions) await release(name, version);
-    for (const name of packages) model.releases.set(name, versions);
+    for (const name of packages) model.releases.set(`plain/${name}`, versions.map((version) => ({ version, yanked: false })));
     for (let i = 0; i < 25; i++) {
       // fixed by one of the releases, or (every fifth) by none yet
       const advisory = {
@@ -73,11 +73,11 @@ export default function (): void {
         ranges: [{ introduced: null, fixed: i % 5 === 4 ? null : versions[1 + (i % 4)] }],
       };
       await advise(advisory.advisory_id, advisory);
-      model.advisories.push({ ...advisory, exploited_day: null });
+      model.advisories.push({ ...advisory, key: `plain/${advisory.package}`, exploited_day: null });
     }
     for (const [i, d] of model.deployments.entries()) {
-      for (const [j, name] of packages.entries()) d.runs.set(name, versions[(i + j) % 3]);
-      await scan(d.deployment_id, 0, Object.fromEntries(d.runs));
+      for (const [j, name] of packages.entries()) d.runs.set(`plain/${name}`, versions[(i + j) % 3]);
+      await scan(d.deployment_id, 0, Object.fromEntries(packages.map((name, j) => [name, versions[(i + j) % 3]])));
     }
     model.settle(0);
     const days = Array.from({ length: 50 }, (_, i) => i);
@@ -116,7 +116,7 @@ export default function (): void {
     await release('libz', '1.10.0', 1);
     assert.ok((await plan(1, 10)).every((u) => u.deployment_id === 'd2')); // d1 has windows 0 and 3
     const third = (await plan(3, 10)).filter((u) => u.package === 'libz');
-    assert.deepEqual(third, [{ deployment_id: 'd1', package: 'libz', version: '1.10.0' }]);
+    assert.deepEqual(third, [{ deployment_id: 'd1', ecosystem: 'plain', package: 'libz', version: '1.10.0' }]);
     await scan('d1', 4, {});
     assert.ok((await plan(7, 10)).every((u) => u.package === 'other'));
   });

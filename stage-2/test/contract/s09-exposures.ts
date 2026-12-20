@@ -14,7 +14,7 @@ export default function (): void {
     await advise('A1', { day: 2 });
     await scan('d1', 4, { libz: '1.0.0' });
     const first = {
-      deployment_id: 'd1', advisory_id: 'A1', package: 'libz', version: '1.0.0',
+      deployment_id: 'd1', advisory_id: 'A1', ecosystem: 'plain', package: 'libz', version: '1.0.0',
       opened_day: 4, fix_by: 34, exploited: false, overdue: false,
     };
     assert.deepEqual(ok(await get('/exposures'), 200).json, { exposures: [first], has_more: false });

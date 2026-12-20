@@ -18,16 +18,16 @@ export default function (): void {
     const expected = {
       deployment_id: 'd1', team_id: 't1', criticality: 3, windows: [0, 3],
       // character by character: "-" before "0" before "b"
-      packages: ['a', 'a-b', 'a0', 'ab', 'b'].map((name) => ({ package: name, version: '1.0.0' })),
+      packages: ['a', 'a-b', 'a0', 'ab', 'b'].map((name) => ({ ecosystem: 'plain', package: name, version: '1.0.0' })),
       last_scan_day: 4,
     };
     assert.deepEqual(first.json, { deployment: expected });
     assert.deepEqual(await deployment('d1'), expected);
 
     await scan('d1', 5, { a: '2.0.0' });
-    assert.deepEqual(await deployment('d1'), { ...expected, packages: [{ package: 'a', version: '2.0.0' }], last_scan_day: 5 });
+    assert.deepEqual(await deployment('d1'), { ...expected, packages: [{ ecosystem: 'plain', package: 'a', version: '2.0.0' }], last_scan_day: 5 });
     await scan('d1', 6, { a: '1.0.0' }); // a scan may also report an older version
-    assert.deepEqual((await deployment('d1')).packages, [{ package: 'a', version: '1.0.0' }]);
+    assert.deepEqual((await deployment('d1')).packages, [{ ecosystem: 'plain', package: 'a', version: '1.0.0' }]);
     await scan('d1', 7, {});
     assert.deepEqual(await deployment('d1'), { ...expected, packages: [], last_scan_day: 7 });
     assert.equal((await deployment('d2')).last_scan_day, null);
@@ -82,6 +82,6 @@ export default function (): void {
     assert.deepEqual(await exposures(), before);
     assert.equal((await summary()).risk, 5 * 70);
     assert.deepEqual(await plan(3, 5), []); // 3 was one of the old windows
-    assert.deepEqual(await plan(5, 5), [{ deployment_id: 'd1', package: 'libz', version: '1.2.0' }]);
+    assert.deepEqual(await plan(5, 5), [{ deployment_id: 'd1', ecosystem: 'plain', package: 'libz', version: '1.2.0' }]);
   });
 }

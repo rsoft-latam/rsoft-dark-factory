@@ -9,7 +9,7 @@ export default function (): void {
 
   test('a release is accepted once', async () => {
     const body = { package: 'libz', version: '1.2.0', day: 0 };
-    assert.deepEqual(ok(await post('/releases', body, feed), 201).json, { release: body });
+    assert.deepEqual(ok(await post('/releases', body, feed), 201).json, { release: { ecosystem: 'plain', ...body } });
     refused(await post('/releases', body, feed), 409, 'already_released');
     refused(await post('/releases', { ...body, day: 3 }, feed), 409, 'already_released');
     await release('libz', '1.1.0', 1); // an older version may come later
@@ -19,7 +19,7 @@ export default function (): void {
   test('an advisory is returned as it was published', async () => {
     const ranges = [{ introduced: '3.0.0', fixed: null }, { introduced: null, fixed: '1.2.0' }];
     const expected = {
-      advisory_id: 'A1', package: 'not-released-yet', ranges, severity: 75, likelihood: 120, published_day: 3, exploited_day: null,
+      advisory_id: 'A1', ecosystem: 'plain', package: 'not-released-yet', ranges, severity: 75, likelihood: 120, published_day: 3, exploited_day: null,
     };
     const reply = ok(await post('/advisories', advisoryBody('A1', { package: 'not-released-yet', ranges, day: 3 }), feed), 201);
     assert.deepEqual(reply.json, { advisory: expected });

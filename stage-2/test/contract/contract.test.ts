@@ -1,4 +1,4 @@
-// Black-box contract suite of the Exposure service, stage 1.
+// Black-box contract suite of the Exposure service, stage 2.
 //
 //   BASE_URL=http://localhost:8080 node --test test/contract/contract.test.ts
 //
@@ -15,6 +15,9 @@ import exposures from './s09-exposures.ts';
 import plansAndRisk from './s10-s11-plans-and-risk.ts';
 import retries from './s12-retries.ts';
 import stateTransfer from './s13-state-transfer.ts';
+import ecosystems from './stage-2-ecosystems.ts';
+import upgradeAndDashboard from './stage-2-upgrade-and-dashboard.ts';
+import yanksAndFreezes from './stage-2-yanks-and-freezes.ts';
 import quarters from './quarters.ts';
 
 const skip = BASE_URL === '' ? 'set BASE_URL to run the contract suite' : false;
@@ -29,5 +32,8 @@ describe('contract', { skip, concurrency: 1 }, () => {
   describe('§10 and §11 plans and risk', plansAndRisk);
   describe('§12 retries', retries);
   describe('§13 state transfer', stateTransfer);
+  describe('stage 2: ecosystems and versions', ecosystems);
+  describe('stage 2: slots, yanks and freezes', yanksAndFreezes);
+  describe('stage 2: state of stage 1, and the dashboard', upgradeAndDashboard);
   describe('whole quarters against a reference model', quarters);
 });
