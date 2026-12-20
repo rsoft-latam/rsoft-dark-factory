@@ -14,10 +14,10 @@ function clockwork() {
 test("the budget counts all planning until it is renewed", () => {
   const { clock, budget } = clockwork();
   const spend = (ms: number) => budget.measure(() => { clock.ms += ms; });
-  for (let i = 0; i < 3; i++) spend(100);
+  for (let i = 0; i < 3; i++) spend(33);
   assert.equal(budget.isUsedUp, false);
   clock.ms += 5_000;
-  spend(1);
+  spend(2);
   assert.equal(budget.isUsedUp, true);
   budget.renew();
   assert.equal(budget.isUsedUp, false);

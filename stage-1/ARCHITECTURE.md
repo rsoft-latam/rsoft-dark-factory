@@ -43,6 +43,10 @@ change is accepted. It may keep work for as long as `state` is the same object.
 Requests are handled one after another, so when many come in together the last one waits for all
 the others, and it must still be answered within a second. `http/queue.ts` puts requests in a line
 and knows when none is waiting. `domain/planning-budget.ts` counts the time spent in the planner
-since then. Above 300 ms, plans come from the quick planner until the line is empty, and the log
+since then. Above 100 ms, plans come from the quick planner until the line is empty, and the log
 says so. A client that sends one request at a time always gets the full planner, however slow the
 machine is.
+
+Before the port opens, `service/warm-up.ts` plans for a made-up fleet for 1.5 seconds, so that
+the first real burst does not meet code that has never run. That fleet has no journal and is
+dropped afterwards.

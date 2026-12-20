@@ -4,7 +4,7 @@
  * be answered within a second. A client that sends one request at a time never uses the budget
  * up: nothing waits, so it is renewed before every request.
  */
-const BUDGET_MS = 300;
+const BUDGET_MS = 100;
 
 export class PlanningBudget {
   #spent = 0;
