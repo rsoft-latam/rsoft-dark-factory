@@ -159,7 +159,7 @@ export function readSnapshot(saved: Saved): State {
       windows,
       running: running.map((one): Installed => {
         const release = releases[Array.isArray(one) ? one[0] : one]!;
-        return { release, written: Array.isArray(one) ? one[1] : release.version };
+        return fleet.catalog.install(release, Array.isArray(one) ? one[1] : release.version);
       }),
       last_scan_day,
     };

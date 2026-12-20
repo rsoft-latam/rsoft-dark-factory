@@ -1,7 +1,7 @@
 /** The published releases, found by package and version. */
 import { compareVersions, ecosystemOf, versionKey } from "../versions/index.ts";
 import type { PackageKey } from "../versions/index.ts";
-import type { Release } from "./model.ts";
+import type { Installed, Release } from "./model.ts";
 import { lowerBound } from "./order.ts";
 
 export class Catalog {
@@ -11,6 +11,8 @@ export class Catalog {
   readonly byPackage = new Map<PackageKey, Release[]>();
   /** Whether any release requires another package. */
   hasRequirements = false;
+  /** Each release as scans wrote it: one object for all deployments that run it so. */
+  readonly #installed = new Map<Release, Map<string, Installed>>();
   readonly #byVersion = new Map<PackageKey, Map<string, Release>>();
 
   add(release: Release): void {
@@ -35,6 +37,15 @@ export class Catalog {
   /** The release of this version, however the version is written. */
   find(name: PackageKey, version: string): Release | undefined {
     return this.#byVersion.get(name)?.get(versionKey(ecosystemOf(name), version));
+  }
+
+  /** The release, running under the version that a scan wrote. */
+  install(release: Release, written: string): Installed {
+    let byText = this.#installed.get(release);
+    if (!byText) this.#installed.set(release, (byText = new Map()));
+    let installed = byText.get(written);
+    if (!installed) byText.set(written, (installed = { release, written }));
+    return installed;
   }
 
   ofPackage(name: PackageKey): readonly Release[] {

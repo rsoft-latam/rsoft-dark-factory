@@ -63,10 +63,9 @@ function change(fleet: Fleet, effect: Effect): Answer {
     }
     case "scan": {
       const deployment = deploymentOf(fleet, effect.deployment_id);
-      const running = effect.packages.map((one) => ({
-        release: fleet.catalog.find(one.package, one.version)!,
-        written: one.version,
-      }));
+      const running = effect.packages.map((one) =>
+        fleet.catalog.install(fleet.catalog.find(one.package, one.version)!, one.version),
+      );
       fleet.recordScan(deployment, running, effect.day);
       return recordAnswer(fleet.noteRecord(deployment, effect.day));
     }
