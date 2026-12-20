@@ -13,8 +13,6 @@ interface Entry {
   exposure: PlanExposure; weight: number; site: Site; index: number; hazard: Hazard;
   /** How many upgrades its deployment had when no single one was found for it, or -1. */
   triedAt: number;
-  /** No set of upgrades closes it. That stays so: what is upgraded later only narrows the choice. */
-  isHopeless: boolean;
 }
 
 /** The starting policy of stage 4, to the letter: that of stage 3, with the exposures accepted on
@@ -36,21 +34,25 @@ export function startingPlan(input: PlanInput): Upgrade[] {
     const exploited = exploited_day !== null && exploited_day <= day;
     const weight = deployment.criticality * severity
       * (exploited ? 10 : 1) * (day > exposure.fix_by ? 5 : 1);
-    listed.push({ exposure, weight, site, index, hazard, triedAt: -1, isHopeless: false });
+    listed.push({ exposure, weight, site, index, hazard, triedAt: -1 });
   }
   listed.sort((a, b) => b.weight - a.weight
     || byCodeUnit(a.exposure.deployment_id, b.exposure.deployment_id)
     || byCodeUnit(a.exposure.advisory_id, b.exposure.advisory_id));
 
+  const bySite = Map.groupBy(listed, ({ site }) => site);
   const search = new Search(listed);
+  let walked: readonly Entry[] = listed;
   for (;;) {
-    while (walk(draft, listed)) { /* Again, as long as a walk adds an upgrade. */ }
-    const set = firstSet(draft, listed, search);
+    while (walk(draft, walked)) { /* Again, as long as a walk adds an upgrade. */ }
+    const set = nextSet(draft, search);
     if (!set) {
       report(day, search.unclear.size);
       return draft.upgrades;
     }
     draft.add(set.site, set.moves);
+    // Elsewhere nothing has changed that would let a single upgrade in.
+    walked = bySite.get(set.site)!;
   }
 }
 
@@ -82,6 +84,9 @@ function single(draft: Draft, { site, index, hazard }: Entry): Move | null {
 /** The steps of the searches for sets in one plan. */
 class Search {
   readonly #listed: readonly Entry[];
+  /** The exposures not looked at yet. One that no set closes stays so, because what is upgraded
+   * later only narrows the choice: each is looked at once. */
+  readonly rest: Iterator<Entry>;
   readonly #reaching = { left: STEPS };
   #isExplored = false;
   /** For the sets that the slots and the upgrades made leave possible. */
@@ -91,6 +96,7 @@ class Search {
 
   constructor(listed: readonly Entry[]) {
     this.#listed = listed;
+    this.rest = listed.values();
   }
 
   /** Whether some set moves the package to the release, the slots and the upgrades made aside. */
@@ -118,13 +124,12 @@ class Search {
   }
 }
 
-/** The first exposure that a set of upgrades closes, with the fewest upgrades that do. */
-function firstSet(
-  draft: Draft, listed: readonly Entry[], search: Search,
-): { site: Site; moves: Move[] } | null {
-  for (const entry of listed) {
+/** The next exposure that a set of upgrades closes, with the fewest upgrades that do. */
+function nextSet(draft: Draft, search: Search): { site: Site; moves: Move[] } | null {
+  for (let next = search.rest.next(); !next.done; next = search.rest.next()) {
+    const entry = next.value;
     const { site, index } = entry;
-    if (site.moved[index] !== -1 || entry.isHopeless) continue;
+    if (site.moved[index] !== -1) continue;
     if (draft.left <= 0 && !draft.moving.has(site.shelves[index]!)) continue;
     const targets = allNewer(site.shelves[index]!, site.running[index]!).toReversed()
       .filter((to) => entry.hazard.covers[to] === 0 && search.reaches(site, index, to));
@@ -143,7 +148,6 @@ function firstSet(
     search.fitting.left -= given - own.left;
     if (found) return { site, moves: found };
     if (targets.length > 0 && own.left <= 0) search.unclear.add(site);
-    entry.isHopeless = true;
   }
   return null;
 }
