@@ -102,9 +102,10 @@ line is empty between its requests. If it sends a plan right after another on a 
 line may not count as empty yet, and the second plan can be a quick one.
 
 One full plan may take 400 ms. The planner gets a question to ask, `expired`, and gives up once the
-answer is yes. It asks between its parts, so on a slow machine it gives up later than that. The day's plan then comes from the quick planner, and the log says after how long.
-The planner itself knows no clock. A plan is stored as it was made, so retries, a restart and an
-import give the same plan again, whichever planner made it.
+answer is yes. It asks every few milliseconds. The day's plan then comes from the quick planner,
+which has no time limit but a limit on its steps, and the log says after how long. The planner
+itself knows no clock. A plan is stored as it was made, so retries, a restart and an import give
+the same plan again, whichever planner made it.
 
 Before the port opens, `service/warm-up.ts` plans for a made-up fleet for 1.5 seconds, so that
 the first real burst does not meet code that has never run. That fleet has no journal and is
