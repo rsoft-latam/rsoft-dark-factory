@@ -3,7 +3,6 @@ import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { Service } from "../service/service.ts";
 import { respond } from "./app.ts";
-import { encode } from "./compress.ts";
 import type { Reply } from "./app.ts";
 import { RequestQueue } from "./queue.ts";
 import { receive } from "./request.ts";
@@ -45,12 +44,10 @@ async function handle(
     response.writeHead(reply.status).end();
     return;
   }
-  const plain = typeof reply.text === "string" ? Buffer.from(reply.text) : reply.text;
-  const { bytes, headers } = encode(plain, message.headers);
+  const bytes = typeof reply.text === "string" ? Buffer.from(reply.text) : reply.text;
   response.writeHead(reply.status, {
     "Content-Type": "application/json",
     "Content-Length": bytes.length,
-    ...headers,
     ...reply.headers,
   });
   response.end(bytes);
