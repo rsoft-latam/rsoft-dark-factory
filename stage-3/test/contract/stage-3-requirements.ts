@@ -151,6 +151,52 @@ export default function (): void {
     assert.deepEqual(await moves(2, 9), ['d1 app 1.2.0', 'd1 other 1.1.0']);
   });
 
+  for (const blockedBy of ['a-first', 'z-last']) {
+    test(`many deployments that nothing can help do not keep the plan from helping others (${blockedBy})`, async () => {
+      // Every blocked deployment runs libz, ten clients that could all follow it to 2.x, each in five
+      // ways, and one client that never can. Trying to help one of them tries very many combinations.
+      const blocked = Array.from({ length: 36 }, (_, i) => `d${String(i).padStart(2, '0')}`);
+      const single = ['c1', 'e1', 'e2', 'e3'];      // helped by one upgrade, before and after the blocked ones
+      const sets = ['c2', 'e4', 'e5', 'e6'];        // helped by three upgrades together
+      await reset({
+        deployments: [...blocked, ...single, ...sets].map((deployment_id) => ({ deployment_id, team_id: 't1', criticality: 1, windows: EVERY_DAY })),
+      });
+      const before = range(null, '2.0.0');
+      const after = range('2.0.0', null);
+      const newer = ['2.0.0', '2.1.0', '2.2.0', '2.3.0', '2.4.0'];
+      const clients = Array.from({ length: 10 }, (_, i) => `m${i}`);
+      for (const version of ['1.0.0', ...newer]) await released('libz', version);
+      for (const name of clients) {
+        await released(name, '1.0.0', [['libz', before]]);
+        for (const version of newer) await released(name, version, [['libz', after]]);
+      }
+      for (const version of ['1.0.0', ...newer]) await released(blockedBy, version, [['libz', before]]);
+      await released('tool', '1.0.0');
+      await released('tool', '1.1.0');
+      for (const name of ['one', 'two']) {
+        await released(name, '1.0.0', [['core', range(null, '2.0.0')]]);
+        await released(name, '2.0.0', [['core', after]]);
+      }
+      for (const version of ['1.0.0', '2.0.0']) await released('core', version);
+      await advise('A1', 'libz', '2.0.0');
+      // The fix has a worse advisory than what it closes: nothing but rule 4 asks for it.
+      await advise('A2', 'tool', '1.1.0', { severity: 1 });
+      await advise('A3', 'core', '2.0.0', { severity: 1 });
+      await advise('W2', 'tool', null, { severity: 100, ranges: [range('1.1.0', null)] });
+      await advise('W3', 'core', null, { severity: 100, ranges: [range('2.0.0', null)] });
+      const all = Object.fromEntries(['libz', blockedBy, ...clients].map((name) => [name, '1.0.0']));
+      for (const id of blocked) await runs(id, all);
+      for (const id of single) await runs(id, { tool: '1.0.0' });
+      for (const id of sets) await runs(id, { core: '1.0.0', one: '1.0.0', two: '1.0.0' });
+      for (const day of [0, 1]) {
+        const planned = await moves(day, 1000);
+        assert.deepEqual(planned.filter((u) => u.includes(' libz ')), [], 'libz cannot move on any of them');
+        assert.deepEqual(planned.filter((u) => u.includes(' tool ')), single.map((id) => `${id} tool 1.1.0`).sort(), `day ${day}: one upgrade helps`);
+        assert.deepEqual(planned.filter((u) => / (core|one|two) /.test(u)), sets.flatMap((id) => ['core', 'one', 'two'].map((name) => `${id} ${name} 2.0.0`)).sort(), `day ${day}: a set helps`);
+      }
+    });
+  }
+
   test('a set may need a step that closes nothing itself, through a chain', async () => {
     // a1 needs b1 needs c1; closing a needs a2, which needs b2, which needs c2
     for (const n of [1, 2]) {
