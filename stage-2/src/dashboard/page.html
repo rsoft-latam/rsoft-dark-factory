@@ -64,12 +64,30 @@
         </div>
       </section>
 
-      <section id="urgent" aria-labelledby="urgent-title" class="list">
+      <section aria-labelledby="counts-title" class="list">
+        <div class="list-head">
+          <h2 id="counts-title">By ecosystem</h2>
+          <p id="counts-note" role="status"></p>
+          <div class="field field-side">
+            <label for="ecosystem">Ecosystem</label>
+            <select id="ecosystem" data-testid="exposures-ecosystem" autocomplete="off">
+              <option value="">Every ecosystem</option>
+              <option value="plain">plain</option>
+              <option value="wren">wren</option>
+              <option value="heron">heron</option>
+              <option value="crane">crane</option>
+            </select>
+          </div>
+        </div>
+        <div id="counts" class="tiles"></div>
+      </section>
+
+      <section id="urgent" aria-labelledby="urgent-title" class="list" hidden>
         <div class="list-head">
           <h2 id="urgent-title">Fix these first</h2>
           <p id="urgent-note" role="status"></p>
         </div>
-        <table class="table has-rows" role="table" aria-labelledby="urgent-title" aria-describedby="urgent-note">
+        <table id="urgent-table" class="table has-rows" role="table" aria-labelledby="urgent-title" aria-describedby="urgent-note">
           <thead role="rowgroup">
             <tr role="row" class="row row-head">
               <th role="columnheader" scope="col">State</th>
@@ -82,23 +100,13 @@
           </thead>
           <tbody id="urgent-rows" role="rowgroup"></tbody>
         </table>
-        <button id="urgent-more" type="button" class="button" aria-controls="urgent-rows"></button>
+        <button id="urgent-more" type="button" class="button" aria-controls="urgent-rows" hidden></button>
       </section>
 
       <section aria-labelledby="list-title" class="list">
         <div class="list-head">
           <h2 id="list-title">Open exposures</h2>
           <p id="list-note"></p>
-          <div class="field field-side">
-            <label for="ecosystem">Ecosystem</label>
-            <select id="ecosystem" data-testid="exposures-ecosystem" autocomplete="off">
-              <option value="">Every ecosystem</option>
-              <option value="plain">plain</option>
-              <option value="wren">wren</option>
-              <option value="heron">heron</option>
-              <option value="crane">crane</option>
-            </select>
-          </div>
         </div>
         <!-- The roles are written out because the styles change how the table is displayed. -->
         <table id="table" class="table" role="table" aria-labelledby="list-title" aria-describedby="list-note">

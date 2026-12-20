@@ -2,8 +2,10 @@
 // them. The token is kept in this module only: never in an address, never in storage.
 
 const ROWS = 50;
-/** The urgent list looks through this many pages of 500 exposures, and starts with a few rows. */
-const URGENT_PAGES = 10;
+/** The whole fleet is gone through in pages of 500, at most this many, one after another. */
+const PAGES = 20;
+const PAGE = 500;
+/** What to fix first starts with a few rows. */
 const URGENT_ROWS = 5;
 const PATIENCE_MS = 15_000;
 
@@ -14,6 +16,7 @@ const tokenField = byId("token");
 const ecosystemField = byId("ecosystem");
 const fleet = byId("fleet");
 const rows = byId("exposures");
+const ecosystems = [...ecosystemField.options].map((option) => option.value).filter((name) => name !== "");
 
 /** The token of the last opening, and null while the fleet is closed. */
 let openToken = null;
@@ -65,8 +68,8 @@ async function readFleet(token, { opening = false, choosing = false } = {}) {
     if (reading !== mine) return;
     openToken = token;
     showFleet(summary, page, ecosystem);
-    if (choosing && JSON.stringify(summary) === urgent.summary) return; // the same fleet as before
-    readUrgent(summary, token);
+    if (choosing && JSON.stringify(summary) === whole.summary) return; // the same fleet as before
+    readWhole(summary, token);
   } catch (error) {
     if (reading !== mine) return;
     if (error instanceof NotOps) showRefused(error.message, token);
@@ -79,41 +82,49 @@ async function readFleet(token, { opening = false, choosing = false } = {}) {
   }
 }
 
-/** The exposures to fix first, from the whole fleet: the list below shows only its beginning. */
-const urgent = { search: null, summary: "", found: [], searched: 0, all: true, expanded: false };
+/**
+ * What only the whole fleet tells: how many exposures each ecosystem has, and which to fix first.
+ * The list shows the beginning of the fleet only, and the summary does not tell ecosystems apart.
+ */
+const whole = { search: null, summary: "", counts: null, urgent: [], searched: 0, all: true, expanded: false };
 
-async function readUrgent(summary, token) {
-  urgent.search?.abort();
+async function readWhole(summary, token) {
+  whole.search?.abort();
   const mine = new AbortController();
-  Object.assign(urgent, { search: mine, summary: JSON.stringify(summary), expanded: false });
-  const atLeast = Math.max(summary.exploited_open, summary.overdue);
-  byId("urgent").hidden = atLeast === 0;
-  if (atLeast === 0) return;
-  if (urgent.found.length === 0) byId("urgent-note").textContent = "Looking for them…";
-  const found = [];
+  Object.assign(whole, { search: mine, summary: JSON.stringify(summary), expanded: false });
+  const counts = Object.fromEntries(ecosystems.map((name) => [name, { open: 0, exploited: 0, overdue: 0 }]));
+  const urgent = [];
   let searched = 0;
-  let more = true;
+  let more = summary.open_exposures > 0;
   try {
-    for (let page = 0, after = null; more && page < URGENT_PAGES; page++) {
-      const query = new URLSearchParams({ limit: "500" });
+    for (let page = 0, after = null; more && page < PAGES; page++) {
+      const query = new URLSearchParams({ limit: String(PAGE) });
       if (after !== null) query.set("after", after);
       const signal = AbortSignal.any([mine.signal, AbortSignal.timeout(PATIENCE_MS)]);
       const { exposures, has_more } = await read(`/exposures?${query}`, token, signal);
-      if (urgent.search !== mine) return;
-      found.push(...exposures.filter((one) => one.exploited || one.overdue));
+      if (whole.search !== mine) return;
+      for (const one of exposures) {
+        const count = counts[one.ecosystem];
+        count.open += 1;
+        count.exploited += Number(one.exploited);
+        count.overdue += Number(one.overdue);
+        if (one.exploited || one.overdue) urgent.push(one);
+      }
       searched += exposures.length;
       more = has_more;
       const last = exposures.at(-1);
       after = last && `${last.deployment_id}/${last.advisory_id}`;
     }
     // Exploited before overdue, then the earliest fix-by day.
-    found.sort((a, b) => Number(b.exploited) - Number(a.exploited) || a.fix_by - b.fix_by);
-    Object.assign(urgent, { found, searched, all: !more, day: summary.day });
-    showUrgent();
+    urgent.sort((a, b) => Number(b.exploited) - Number(a.exploited) || a.fix_by - b.fix_by);
+    Object.assign(whole, { counts, urgent, searched, all: !more, day: summary.day });
+    showWhole();
   } catch (error) {
-    if (urgent.search !== mine) return;
-    if (error instanceof NotOps) showRefused(error.message, token);
-    else byId("urgent-note").textContent = "They could not be read. Refresh to try again.";
+    if (whole.search !== mine) return;
+    if (error instanceof NotOps) return showRefused(error.message, token);
+    Object.assign(whole, { summary: "", counts: null, urgent: [] }); // not the counts of an older reading
+    showWhole();
+    byId("counts-note").textContent = "Could not be counted. Refresh to try again.";
   }
 }
 
@@ -124,10 +135,11 @@ function close() {
   openToken = null;
   shown = null;
   fleet.hidden = true;
+  document.body.classList.remove("is-open");
   rows.replaceChildren();
-  urgent.search?.abort();
-  Object.assign(urgent, { search: null, summary: "", found: [] });
-  byId("urgent-rows").replaceChildren();
+  whole.search?.abort();
+  Object.assign(whole, { search: null, summary: "", counts: null, urgent: [] });
+  showWhole();
   for (const name of ["day", "open-exposures", "overdue", "exploited-open", "risk"]) {
     byTestId(`summary-${name}`).textContent = "";
   }
@@ -190,14 +202,43 @@ function showFleet(summary, page, ecosystem) {
   byId("empty").hidden = page.exposures.length > 0;
   if (page.exposures.length === 0) showEmpty(summary, ecosystem);
   fleet.hidden = false;
+  document.body.classList.add("is-open");
+}
+
+/** The counts of each ecosystem and what to fix first, both for the chosen ecosystem. */
+function showWhole() {
+  const { counts, searched, all } = whole;
+  byId("counts").replaceChildren(...ecosystems.map((name) => tile(name, counts?.[name])));
+  byId("counts-note").textContent = counts === null ? "Counting…"
+    : all ? "" : `Partial: counted in the first ${searched} exposures, by deployment`;
+  showUrgent();
+}
+
+/** An ecosystem with its counts. Pressing it chooses the ecosystem, pressing it again all of them. */
+function tile(name, count) {
+  const chosen = ecosystemField.value === name;
+  const line = (state, number) => element("span", { class: `state ${number > 0 ? `state-${state}` : "state-open"}` },
+    element("span", { class: `mark mark-${state}`, "aria-hidden": "true" }), `${number} ${state}`);
+  const button = element("button", { type: "button", class: "tile", "aria-pressed": String(chosen), "data-ecosystem": name },
+    element("span", { class: "tile-name code" }, name), " ",
+    element("span", { class: "tile-open" }, count ? `${count.open} open` : "…"), " ",
+    ...(count ? [line("exploited", count.exploited), " ", line("overdue", count.overdue)] : []));
+  button.addEventListener("click", () => choose(chosen ? "" : name));
+  return button;
 }
 
 function showUrgent() {
-  const { found, searched, all, expanded, day } = urgent;
+  const { counts, urgent, searched, all, expanded, day } = whole;
+  byId("urgent").hidden = urgent.length === 0;
+  const ecosystem = ecosystemField.value;
+  const found = ecosystem === "" ? urgent : urgent.filter((one) => one.ecosystem === ecosystem);
   const few = expanded ? found : found.slice(0, URGENT_ROWS);
   byId("urgent-rows").replaceChildren(...few.map((exposure) => row(exposure, day, false)));
-  const scope = all ? "" : ` among the first ${searched} exposures`;
-  byId("urgent-note").textContent = `${few.length === found.length ? "All" : `${few.length} of`} ${found.length} exploited or overdue${scope}, exploited first`;
+  byId("urgent-table").hidden = found.length === 0;
+  const where = ecosystem === "" ? "" : ` in ${ecosystem}`;
+  const scope = all || counts === null ? "" : `, among the first ${searched} exposures`;
+  byId("urgent-note").textContent = found.length === 0 ? `None${where} is exploited or overdue${scope}`
+    : `${few.length === found.length ? "All" : `${few.length} of`} ${found.length} exploited or overdue${where}, exploited first${scope}`;
   const button = byId("urgent-more");
   button.hidden = found.length <= URGENT_ROWS;
   button.textContent = expanded ? `Show only ${URGENT_ROWS}` : `Show all ${found.length}`;
@@ -295,18 +336,29 @@ byId("refresh").addEventListener("click", () => {
 });
 
 ecosystemField.addEventListener("change", () => {
-  if (openToken !== null) readFleet(openToken, { choosing: true });
+  if (openToken !== null) readChosen();
   else if (reading !== null) readFleet(readingToken, { opening: true }); // chosen while opening
 });
 
-byId("show-all").addEventListener("click", () => {
-  ecosystemField.value = "";
+function readChosen() {
+  whole.expanded = false;
+  showWhole();
   readFleet(openToken, { choosing: true });
-  ecosystemField.focus();
-});
+}
+
+/** Chooses an ecosystem for the person, who stays where they were. */
+function choose(ecosystem) {
+  const from = document.activeElement?.dataset.ecosystem;
+  ecosystemField.value = ecosystem;
+  readChosen();
+  if (from) document.querySelector(`[data-ecosystem="${from}"]`).focus();
+  else ecosystemField.focus();
+}
+
+byId("show-all").addEventListener("click", () => choose(""));
 
 byId("urgent-more").addEventListener("click", () => {
-  urgent.expanded = !urgent.expanded;
+  whole.expanded = !whole.expanded;
   showUrgent();
 });
 

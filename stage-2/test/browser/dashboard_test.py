@@ -8,6 +8,7 @@ state at a wide and a narrow viewport.
 import json
 import os
 import pathlib
+import re
 import unittest
 import urllib.request
 
@@ -261,6 +262,102 @@ class Dashboard(unittest.TestCase):
         self.page.get_by_role("button", name="Show all 73").click()
         expect(urgent).to_have_count(73)
         self.assertEqual(urgent.evaluate_all("r => r.flatMap(x => [...x.querySelectorAll('[data-testid]')]).length"), 0)
+
+    def test_what_is_far_behind_the_first_rows_is_found_and_counted(self):
+        """620 exposures on 31 deployments: the exploited one is on the last page of 500."""
+        deployments = [f"d{i:03}" for i in range(31)]
+        reset(deployments)
+        names = [f"p{i}" for i in range(20)]
+        for i, name in enumerate(names):
+            release("crane" if i % 2 else "heron", name)
+            advise(f"A{i:02}", "crane" if i % 2 else "heron", name, severity=45)
+        release("wren", "last")
+        advise("Z", "wren", "last", severity=75)
+        for d in deployments:
+            scan(d, [("crane" if i % 2 else "heron", name) for i, name in enumerate(names)] + ([("wren", "last")] if d == "d030" else []))
+        call("POST", "/advisories/Z/exploited", FEED, {"day": 1})
+        self.opened()
+        urgent = self.page.locator("#urgent-rows > *")
+        expect(urgent).to_have_count(1)
+        self.assertIn("d030", urgent.inner_text())
+        expect(self.page.locator("#counts-note")).to_have_text("")
+        self.assertEqual(self.counts(), {"plain": [0, 0, 0], "wren": [1, 1, 0], "heron": [310, 0, 0], "crane": [310, 0, 0]})
+        self.assertEqual(self.page.locator('[data-testid^="exposure-"]').count(), 50 * 5)
+
+    def counts(self):
+        return {t.get_attribute("data-ecosystem"): [int(n) for n in re.findall(r"\d+", t.inner_text())]
+                for t in self.page.locator("#counts > button").all()}
+
+    def test_the_counts_of_the_ecosystems_choose_one(self):
+        small_fleet()
+        self.opened()
+        expect(self.page.locator("#counts")).to_contain_text("1 exploited")
+        self.assertEqual(self.counts(), {"plain": [0, 0, 0], "wren": [2, 0, 0], "heron": [1, 0, 1], "crane": [1, 1, 1]})
+        tile = lambda name: self.page.locator(f'#counts > [data-ecosystem="{name}"]')
+        tile("crane").click()
+        self.agrees("crane")
+        expect(self.tid("exposures-ecosystem")).to_have_value("crane")
+        expect(tile("crane")).to_have_attribute("aria-pressed", "true")
+        expect(tile("crane")).to_be_focused()
+        expect(self.page.locator("#urgent-rows > *")).to_have_count(1)
+        self.tid("exposures-ecosystem").select_option("wren")
+        self.agrees("wren")
+        expect(tile("crane")).to_have_attribute("aria-pressed", "false")
+        expect(self.page.locator("#urgent-note")).to_have_text("None in wren is exploited or overdue")
+        tile("wren").click()                               # once more: every ecosystem again
+        self.agrees()
+        expect(self.tid("exposures-ecosystem")).to_have_value("")
+        call("POST", "/deployments/d2/scans", SCANNER, {"day": 11, "packages": []})
+        self.tid("dashboard-refresh").click()
+        expect(tile("wren")).to_contain_text("1 open")
+
+    def test_nothing_unfinished_shows_while_the_fleet_is_counted(self):
+        """No button without a name and no table without rows, while counting and when it fails."""
+        def unfinished():
+            return self.page.evaluate("""() => [...document.querySelectorAll('button, table')].filter(e => e.checkVisibility()
+                && (e.tagName === 'BUTTON' ? !e.innerText.trim() : !e.querySelector('tbody').children.length)).map(e => e.id)""")
+        small_fleet()
+        held = []
+        self.page.route(lambda url: "limit=500" in url, lambda r: held.append(r))
+        self.opened()
+        self.wait_rows(["d1/A1", "d1/A2", "d1/A3", "d2/A3"])
+        expect(self.page.locator("#counts-note")).to_have_text("Counting…")
+        self.assertEqual(unfinished(), [])
+        held[0].abort()
+        expect(self.page.locator("#counts-note")).to_contain_text("Could not be counted")
+        self.assertEqual(unfinished(), [])
+        self.page.unroute_all()
+        self.tid("dashboard-refresh").click()
+        expect(self.page.locator("#urgent-rows > *")).to_have_count(2)
+        self.page.route(lambda url: "limit=500" in url, lambda r: r.abort())
+        self.tid("dashboard-refresh").click()              # nor the counts of the reading before
+        expect(self.page.locator("#counts-note")).to_contain_text("Could not be counted")
+        self.assertFalse(self.page.locator("#urgent").is_visible())
+        self.assertEqual(unfinished(), [])
+
+    def test_counts_of_a_part_say_so(self):
+        small_fleet()
+        page = call("GET", "/exposures?limit=500", OPS)
+        self.page.route(lambda url: "limit=500" in url, lambda r: r.fulfill(json={**page, "has_more": True}))
+        self.opened()
+        expect(self.page.locator("#counts-note")).to_contain_text("Partial: counted in the first 80 exposures")
+        expect(self.page.locator("#urgent-note")).to_contain_text("among the first 80 exposures")
+        self.assertEqual(len([u for u in self.requests if "limit=500" in u]), 20)
+
+    def test_on_a_phone_the_open_fleet_has_the_screen(self):
+        self.open_page(NARROW)
+        small_fleet()
+        height = lambda: self.page.locator(".bar").bounding_box()["height"]
+        before = height()
+        self.opened()
+        self.assertLess(height(), 120)
+        self.assertGreater(self.tid("dashboard-token").bounding_box()["width"], 120)
+        reset(ops="tok-ops-b")
+        self.enter("tok-ops-b")                            # opening again needs no detour
+        self.agrees_empty()
+        self.enter("nonsense")
+        expect(self.tid("dashboard-error")).to_be_visible()
+        self.assertEqual(height(), before)
 
     def test_the_token_is_replaced_while_the_page_is_open(self):
         small_fleet()

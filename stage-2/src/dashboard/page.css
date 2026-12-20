@@ -135,6 +135,29 @@ select { padding-inline: var(--space-2); }
 .mark-overdue { border-radius: 50%; border: 0.14em solid currentColor; background: linear-gradient(90deg, transparent 50%, currentColor 50%); }
 .mark-open { border-radius: 50%; border: 0.14em solid currentColor; background: none; }
 
+/* ---- each ecosystem, and a way to choose it ---- */
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: var(--space-3); }
+.tile {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: 7.5rem;
+  align-content: start;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--corner);
+  background: var(--sheet);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tile:hover { border-color: var(--operate); }
+.tile[aria-pressed="true"] { border-color: var(--operate); box-shadow: inset 0 0 0 2px var(--operate); }
+.tile-name { color: var(--operate); font-weight: 600; }
+.tile-open { font-size: var(--text-large); font-weight: 600; }
+
 /* ---- the list ---- */
 
 .list { display: grid; gap: var(--space-3); }
@@ -207,6 +230,13 @@ select { padding-inline: var(--space-2); }
   .bar-group { width: 100%; flex-wrap: wrap; }
   .field-token { flex: 1 1 60%; width: auto; }
   .field-side { width: 100%; margin: var(--space-2) 0 0; }
+  /* Once the fleet is open it has the screen, and the token is a line above it. */
+  .is-open .bar { gap: var(--space-2); padding-block: var(--space-3); }
+  .is-open .check { display: none; }
+  .is-open .bar-group { flex-wrap: nowrap; }
+  .is-open .field-token { flex: 1 1 0; }
+  .is-open .bar-name, .is-open .field-token label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .is-open #open { flex: none; }
   .field-side select { flex: 1; }
   #open { flex: 1 1 100%; }
   .bar-end { justify-content: space-between; }
