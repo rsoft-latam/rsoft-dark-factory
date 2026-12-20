@@ -42,6 +42,16 @@
 
     <p id="loading" class="loading" aria-hidden="true" hidden>Reading the fleet…</p>
 
+    <!-- Only there while an earlier day is shown, and then always in sight. -->
+    <section id="past" class="past" aria-label="An earlier day is shown" hidden>
+      <p class="past-text"><strong id="past-day"></strong> <span id="past-distance"></span></p>
+      <div class="past-ways">
+        <button id="day-before" type="button" class="button">Day before</button>
+        <button id="day-after" type="button" class="button">Day after</button>
+        <button id="present" type="button" class="button button-main">Back to the present</button>
+      </div>
+    </section>
+
     <div id="fleet" class="fleet" hidden>
       <section aria-labelledby="verdict">
         <h2 id="verdict" class="verdict"></h2>
@@ -49,18 +59,27 @@
           <dl class="figure figure-exploited" id="figure-exploited">
             <dt><span class="mark mark-exploited" aria-hidden="true"></span>Exploited</dt>
             <dd data-testid="summary-exploited-open"></dd>
-            <dd class="figure-note">open, and attackers already use them</dd>
+            <dd id="exploited-note" class="figure-note">open, and attackers already use them</dd>
           </dl>
           <dl class="figure figure-overdue" id="figure-overdue">
             <dt><span class="mark mark-overdue" aria-hidden="true"></span>Overdue</dt>
             <dd data-testid="summary-overdue"></dd>
             <dd class="figure-note">open past their fix-by day</dd>
           </dl>
-          <dl class="facts">
-            <div class="fact"><dt>Open exposures</dt><dd data-testid="summary-open-exposures"></dd></div>
-            <div class="fact"><dt>Risk, all weights added up</dt><dd data-testid="summary-risk"></dd></div>
-            <div class="fact"><dt>Fleet day</dt><dd data-testid="summary-day"></dd></div>
-          </dl>
+          <div class="facts">
+            <dl>
+              <div class="fact"><dt>Open exposures</dt><dd data-testid="summary-open-exposures"></dd></div>
+              <div class="fact"><dt>Risk, all weights added up</dt><dd data-testid="summary-risk"></dd></div>
+              <div class="fact"><dt id="day-label">Fleet day</dt><dd data-testid="summary-day"></dd></div>
+            </dl>
+            <button id="look-back" type="button" class="quiet" aria-expanded="false" aria-controls="day-form">Look at an earlier day</button>
+            <form id="day-form" class="day-form" novalidate hidden>
+              <label for="day">Day</label>
+              <input id="day" type="number" inputmode="numeric" min="0" step="1" autocomplete="off" aria-describedby="day-error">
+              <button type="submit" class="button">Show that day</button>
+              <p id="day-error" class="day-error" role="alert" hidden></p>
+            </form>
+          </div>
         </div>
       </section>
 

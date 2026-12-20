@@ -1,7 +1,7 @@
 /* The visual system. Every size and colour below comes from here.
  *
  * Each colour has one meaning: red is exploited (and a refused token), amber is overdue (and data
- * that may be old), blue is what can be operated, the rest is ink on paper. No state is told by
+ * that may be old), blue is what can be operated, violet is the past, the rest is ink on paper. No state is told by
  * colour alone: each has its word and its own shape. */
 :root {
   --paper: #e8edf0;
@@ -15,6 +15,8 @@
   --overdue: #7a4a00;
   --overdue-tint: #ffefd0;
   --operate: #0a57b8;
+  --past: #4a2f7d;
+  --past-paper: #e9e3f4;
 
   --text-small: 0.8125rem;
   --text: 0.9375rem;
@@ -123,10 +125,43 @@ select { padding-inline: var(--space-2); }
 .figure-overdue { color: var(--overdue); }
 .figure.is-zero { color: var(--ink-soft); }
 
-.facts { display: grid; gap: var(--space-2); margin-left: auto; }
+.facts { display: grid; gap: var(--space-2); min-width: 17rem; margin-left: auto; }
+.facts dl { display: grid; gap: var(--space-2); }
 .fact { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-6); padding-top: var(--space-2); border-top: 1px solid var(--line); }
 .fact dt { color: var(--ink-soft); }
 .fact dd { font-size: var(--text-large); font-weight: 600; }
+
+/* ---- an earlier day ---- */
+
+.quiet { justify-self: start; min-height: 2rem; padding: 0; border: 0; background: none; color: var(--operate); font: inherit; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.day-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.day-form input { width: 6rem; height: 2.5rem; padding-inline: var(--space-3); border: 1px solid #74858f; border-radius: var(--corner); background: var(--sheet); color: var(--ink); font: inherit; }
+.day-error { flex-basis: 100%; max-width: 22rem; color: var(--exploited); font-size: var(--text-small); font-weight: 600; }
+
+/* The past has its own paper and a line that stays in sight, so that nobody takes it for today. */
+.is-past { background: var(--past-paper); }
+.past {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-6);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--corner);
+  background: var(--past);
+  color: var(--sheet);
+}
+.past strong { font-size: var(--text-large); }
+.past-ways { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.past .button { border-color: var(--sheet); background: transparent; color: var(--sheet); }
+.past .button:hover { background: #6346a0; }
+.past .button-main { background: var(--sheet); color: var(--past); }
+.past .button-main:hover { background: var(--past-paper); }
+.past .button:disabled { opacity: 0.55; cursor: default; }
+.past :focus-visible { outline-color: var(--sheet); }
 
 /* ---- the shapes of the states: triangle, half-empty clock, ring ---- */
 
@@ -185,6 +220,8 @@ select { padding-inline: var(--space-2); }
 .row-overdue { border-left-color: var(--overdue); }
 
 .code { font-family: var(--code); font-size: 0.875rem; }
+.via { display: block; margin-top: 0.125rem; color: var(--ink-soft); font: var(--text-small)/1.4 system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; }
+.via summary { color: var(--operate); cursor: pointer; }
 .state { display: flex; align-items: baseline; gap: var(--space-2); font-weight: 600; }
 .state-exploited { color: var(--exploited); }
 .state-overdue { color: var(--overdue); }
@@ -221,7 +258,7 @@ select { padding-inline: var(--space-2); }
   .cell-advisory { grid-area: advisory; }
   [data-label]::before { content: attr(data-label); display: block; color: var(--ink-soft); font: var(--text-small)/1.4 system-ui, sans-serif; }
   .due { grid-template-columns: auto 1fr; }
-  .facts { width: 100%; margin-left: 0; }
+  .facts { width: 100%; min-width: 0; margin-left: 0; }
 }
 
 @media (max-width: 40rem) {
@@ -237,6 +274,9 @@ select { padding-inline: var(--space-2); }
   .is-open .field-token { flex: 1 1 0; }
   .is-open .bar-name, .is-open .field-token label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .is-open #open { flex: none; }
+  .past { margin-inline: calc(-1 * var(--space-4)); border-radius: 0; }
+  .past-text span { display: block; }
+  .past-ways .button { padding-inline: var(--space-2); }
   .field-side select { flex: 1; }
   #open { flex: 1 1 100%; }
   .bar-end { justify-content: space-between; }

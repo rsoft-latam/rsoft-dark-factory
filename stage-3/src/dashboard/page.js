@@ -20,8 +20,10 @@ const ecosystems = [...ecosystemField.options].map((option) => option.value).fil
 
 /** The token of the last opening, and null while the fleet is closed. */
 let openToken = null;
-/** What the page shows: the ecosystem it was read for, and when. */
+/** What the page shows: the ecosystem and the day it was read for, and when. */
 let shown = null;
+/** The day wanted by the latest reading: null is the present. */
+let wantedDay = null;
 /** The reading under way. A newer one takes its place, so a late answer is never shown. */
 let reading = null;
 let readingToken = null;
@@ -29,6 +31,7 @@ let readingToken = null;
 // ---- reading -----------------------------------------------------------------------------
 
 class NotOps extends Error {}
+class NotReadable extends Error {}
 
 /** A GET with the token. Throws `NotOps` when the service refuses the token. */
 async function read(path, token, signal) {
@@ -41,16 +44,27 @@ async function read(path, token, signal) {
   const response = await fetch(path, { headers, signal, cache: "no-store", credentials: "omit" });
   if (response.status === 401) throw new NotOps("unknown");
   if (response.status === 403) throw new NotOps("other");
+  if (response.status === 422) throw new NotReadable(path);
   if (!response.ok) throw new Error(`the service answered ${response.status}`);
   return response.json();
 }
 
-async function readFleet(token, { opening = false, choosing = false } = {}) {
+/** The address of a reading, for the present or for the end of an earlier day. */
+function address(path, parameters, day) {
+  const query = new URLSearchParams(parameters);
+  if (day !== null) query.set("as_of", String(day));
+  return query.size === 0 ? path : `${path}?${query}`;
+}
+
+/** Reads the fleet. What is on the page stays until all of it can be replaced. */
+async function readFleet(token, { opening = false, choosing = false, day = wantedDay } = {}) {
   reading?.abort();
   const mine = new AbortController();
   reading = mine;
   readingToken = token;
   const ecosystem = ecosystemField.value;
+  if (opening) day = null;
+  wantedDay = day;
   const signal = AbortSignal.any([mine.signal, AbortSignal.timeout(PATIENCE_MS)]);
   if (opening) {
     close();
@@ -59,21 +73,23 @@ async function readFleet(token, { opening = false, choosing = false } = {}) {
   if (shown && shown.ecosystem !== ecosystem) showRows([], 0); // never rows of another choice
   showBusy(true);
   try {
-    const query = new URLSearchParams({ limit: String(ROWS) });
-    if (ecosystem !== "") query.set("ecosystem", ecosystem);
-    const [summary, page] = await Promise.all([
-      read("/summary", token, signal),
-      read(`/exposures?${query}`, token, signal),
+    const parameters = { limit: String(ROWS), ...(ecosystem === "" ? {} : { ecosystem }) };
+    const [summary, page, present] = await Promise.all([
+      read(address("/summary", {}, day), token, signal),
+      read(address("/exposures", parameters, day), token, signal),
+      day === null ? null : read("/summary", token, signal),
     ]);
     if (reading !== mine) return;
     openToken = token;
-    showFleet(summary, page, ecosystem);
-    if (choosing && JSON.stringify(summary) === whole.summary) return; // the same fleet as before
+    showFleet(summary, page, ecosystem, present === null ? summary.day : present.day);
+    if (choosing && whole.day === shown.day && JSON.stringify(summary) === whole.summary) return; // the same fleet as before
     readWhole(summary, token);
   } catch (error) {
     if (reading !== mine) return;
-    if (error instanceof NotOps) showRefused(error.message, token);
-    else showUnreachable(ecosystem);
+    if (error instanceof NotOps) return showRefused(error.message, token);
+    wantedDay = shown?.day ?? null;
+    if (error instanceof NotReadable && day !== null && shown !== null) return showNoSuchDay(day);
+    showUnreachable(ecosystem);
   } finally {
     if (reading === mine) {
       reading = null;
@@ -86,22 +102,26 @@ async function readFleet(token, { opening = false, choosing = false } = {}) {
  * What only the whole fleet tells: how many exposures each ecosystem has, and which to fix first.
  * The list shows the beginning of the fleet only, and the summary does not tell ecosystems apart.
  */
-const whole = { search: null, summary: "", counts: null, urgent: [], searched: 0, all: true, expanded: false };
+const whole = { search: null, summary: "", day: null, counts: null, urgent: [], searched: 0, all: true, expanded: false };
 
 async function readWhole(summary, token) {
   whole.search?.abort();
   const mine = new AbortController();
-  Object.assign(whole, { search: mine, summary: JSON.stringify(summary), expanded: false });
+  const { day } = shown;
+  if (day !== whole.day) { // the counts of another day are not a start
+    Object.assign(whole, { counts: null, urgent: [] });
+  }
+  Object.assign(whole, { search: mine, summary: JSON.stringify(summary), day, fleetDay: summary.day, expanded: false });
+  if (whole.counts === null) showWhole();
   const counts = Object.fromEntries(ecosystems.map((name) => [name, { open: 0, exploited: 0, overdue: 0 }]));
   const urgent = [];
   let searched = 0;
   let more = summary.open_exposures > 0;
   try {
     for (let page = 0, after = null; more && page < PAGES; page++) {
-      const query = new URLSearchParams({ limit: String(PAGE) });
-      if (after !== null) query.set("after", after);
+      const parameters = { limit: String(PAGE), ...(after === null ? {} : { after }) };
       const signal = AbortSignal.any([mine.signal, AbortSignal.timeout(PATIENCE_MS)]);
-      const { exposures, has_more } = await read(`/exposures?${query}`, token, signal);
+      const { exposures, has_more } = await read(address("/exposures", parameters, day), token, signal);
       if (whole.search !== mine) return;
       for (const one of exposures) {
         const count = counts[one.ecosystem];
@@ -117,7 +137,7 @@ async function readWhole(summary, token) {
     }
     // Exploited before overdue, then the earliest fix-by day.
     urgent.sort((a, b) => Number(b.exploited) - Number(a.exploited) || a.fix_by - b.fix_by);
-    Object.assign(whole, { counts, urgent, searched, all: !more, day: summary.day });
+    Object.assign(whole, { counts, urgent, searched, all: !more });
     showWhole();
   } catch (error) {
     if (whole.search !== mine) return;
@@ -134,7 +154,10 @@ async function readWhole(summary, token) {
 function close() {
   openToken = null;
   shown = null;
+  wantedDay = null;
   fleet.hidden = true;
+  showDay(null);
+  closeDayForm();
   document.body.classList.remove("is-open");
   rows.replaceChildren();
   whole.search?.abort();
@@ -183,8 +206,13 @@ function showUnreachable(ecosystem) {
     : "The service did not answer. The numbers below are from the last reading and may be old. Refresh to try again.");
 }
 
-function showFleet(summary, page, ecosystem) {
-  shown = { ecosystem, at: new Date() };
+/** Everything of the fleet at once: one day never mixes with another. */
+function showFleet(summary, page, ecosystem, presentDay) {
+  const day = summary.day < presentDay && wantedDay !== null ? wantedDay : null;
+  wantedDay = day;
+  if (shown === null || shown.day !== day) closeDayForm();
+  shown = { ecosystem, day, presentDay, at: new Date() };
+  showDay(day);
   showMessage("token-error", "");
   showMessage("unreachable", "");
 
@@ -195,7 +223,7 @@ function showFleet(summary, page, ecosystem) {
   byTestId("summary-risk").textContent = String(summary.risk);
   byId("figure-exploited").classList.toggle("is-zero", summary.exploited_open === 0);
   byId("figure-overdue").classList.toggle("is-zero", summary.overdue === 0);
-  byId("verdict").textContent = verdict(summary);
+  byId("verdict").textContent = day === null ? verdict(summary) : verdictThen(summary);
 
   showRows(page.exposures, summary.day);
   byId("list-note").textContent = note(page, summary, ecosystem);
@@ -228,16 +256,17 @@ function tile(name, count) {
 }
 
 function showUrgent() {
-  const { counts, urgent, searched, all, expanded, day } = whole;
+  const { counts, urgent, searched, all, expanded, fleetDay } = whole;
   byId("urgent").hidden = urgent.length === 0;
   const ecosystem = ecosystemField.value;
   const found = ecosystem === "" ? urgent : urgent.filter((one) => one.ecosystem === ecosystem);
   const few = expanded ? found : found.slice(0, URGENT_ROWS);
-  byId("urgent-rows").replaceChildren(...few.map((exposure) => row(exposure, day, false)));
+  byId("urgent-rows").replaceChildren(...few.map((exposure) => row(exposure, fleetDay, false)));
   byId("urgent-table").hidden = found.length === 0;
   const where = ecosystem === "" ? "" : ` in ${ecosystem}`;
   const scope = all || counts === null ? "" : `, among the first ${searched} exposures`;
   byId("urgent-note").textContent = found.length === 0 ? `None${where} is exploited or overdue${scope}`
+    : found.length === 1 ? `The only one exploited or overdue${where}${scope}`
     : `${few.length === found.length ? "All" : `${few.length} of`} ${found.length} exploited or overdue${where}, exploited first${scope}`;
   const button = byId("urgent-more");
   button.hidden = found.length <= URGENT_ROWS;
@@ -250,6 +279,49 @@ function verdict({ open_exposures, exploited_open, overdue }) {
   if (exploited_open > 0) return "Fix the exploited exposures first";
   if (overdue > 0) return "Some exposures are past their fix-by day";
   return "Nothing is exploited or overdue";
+}
+
+function verdictThen({ open_exposures, exploited_open, overdue }) {
+  if (open_exposures === 0) return "Nothing was open";
+  if (exploited_open > 0) return "Exploited exposures were open";
+  if (overdue > 0) return "Some exposures were past their fix-by day";
+  return "Nothing was exploited or overdue";
+}
+
+/** Marks the page as showing an earlier day, or, with null, as showing the present. */
+function showDay(day) {
+  document.body.classList.toggle("is-past", day !== null);
+  byId("past").hidden = day === null;
+  byId("look-back").hidden = day !== null;
+  byId("exploited-note").textContent = day === null ? "open, and attackers already use them" : "open, and attackers already used them";
+  byId("day-label").textContent = day === null ? "Fleet day" : "Earlier day shown";
+  byId("urgent-title").textContent = day === null ? "Fix these first" : "Exploited or overdue then";
+  byId("list-title").textContent = day === null ? "Open exposures" : "Open exposures then";
+  document.title = day === null ? "Exposure: the fleet today" : `Day ${day}, the past. Exposure`;
+  if (day === null) return;
+  const ago = shown.presentDay - day;
+  byId("past-day").textContent = `The past: end of day ${day}`;
+  byId("past-distance").textContent = `${ago === 1 ? "1 day" : `${ago} days`} before the present, day ${shown.presentDay}`;
+  byId("day-before").disabled = day === 0;
+}
+
+function closeDayForm() {
+  byId("day-form").hidden = true;
+  byId("look-back").setAttribute("aria-expanded", "false");
+  showDayError("");
+}
+
+function showDayError(text) {
+  byId("day-error").textContent = text;
+  byId("day-error").hidden = text === "";
+  byId("day").setAttribute("aria-invalid", String(text !== ""));
+}
+
+/** The service has no record of that day: its history may start later. The page stays as it is. */
+function showNoSuchDay(day) {
+  const text = `Day ${day} cannot be read. The history of this service may start later.`;
+  if (shown.day === null) showDayError(text);
+  else byId("past-distance").textContent = text;
 }
 
 /** How much of the list is in view. */
@@ -289,12 +361,22 @@ function row(exposure, day, listed = true) {
       element("span", named("-state"), state))),
     cell("deployment code", "Deployment", exposure.deployment_id),
     cell("package code", "", element("span", named("-package"),
-      `${exposure.ecosystem} ${exposure.package}`)),
+      `${exposure.ecosystem} ${exposure.package}`), ...broughtInBy(exposure)),
     cell("version code", "Runs version", element("span", named("-version"), exposure.version)),
     cell("advisory code", "Advisory", exposure.advisory_id),
     cell("due", "Fix by day", due(exposure, day, named("-due"))),
   );
   return line;
+}
+
+/** The top-level packages that bring the vulnerable one in. Nothing when it is one itself. */
+function broughtInBy({ package: name, via }) {
+  const few = 3;
+  if (via.length === 1 && via[0] === name) return [];
+  if (via.length === 0) return [element("span", { class: "via" }, "no top-level package brings it in")];
+  if (via.length <= few + 1) return [element("span", { class: "via" }, `brought in by ${via.join(", ")}`)];
+  return [element("span", { class: "via" }, `brought in by ${via.slice(0, few).join(", ")}`,
+    element("details", {}, element("summary", {}, `and ${via.length - few} more`), element("span", {}, via.slice(few).join(", "))))];
 }
 
 /** The fix-by day, how far it is from the fleet's day, and how much of the time is used. */
@@ -354,6 +436,42 @@ function choose(ecosystem) {
   if (from) document.querySelector(`[data-ecosystem="${from}"]`).focus();
   else ecosystemField.focus();
 }
+
+byId("look-back").addEventListener("click", () => {
+  const open = byId("day-form").hidden;
+  closeDayForm();
+  byId("day-form").hidden = !open;
+  byId("look-back").setAttribute("aria-expanded", String(open));
+  if (!open) return;
+  byId("day").max = String(shown.presentDay);
+  byId("day").value = String(Math.max(0, shown.presentDay - 1));
+  byId("day").select();
+  byId("day").focus();
+});
+
+byId("day-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const text = byId("day").value.trim();
+  if (!/^[0-9]{1,15}$/.test(text) || Number(text) > shown.presentDay) {
+    showDayError(`Enter a day from 0 to ${shown.presentDay}.`);
+    byId("day").focus();
+    return;
+  }
+  showDayError("");
+  readDay(Number(text), "present");
+});
+
+/** Shows another day; the keyboard goes on where the way back is. */
+async function readDay(day, next) {
+  await readFleet(openToken, { day: day === shown.presentDay ? null : day });
+  if (shown === null) return;
+  if (shown.day === null && byId("day-error").hidden) closeDayForm();
+  byId(shown.day === null ? "look-back" : byId(next).disabled ? "present" : next).focus();
+}
+
+byId("day-before").addEventListener("click", () => readDay(shown.day - 1, "day-before"));
+byId("day-after").addEventListener("click", () => readDay(shown.day + 1, "day-after"));
+byId("present").addEventListener("click", () => readDay(shown.presentDay, "present"));
 
 byId("show-all").addEventListener("click", () => choose(""));
 
