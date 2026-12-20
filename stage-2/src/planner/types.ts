@@ -26,7 +26,7 @@ export interface PlanExposure {
   opened_day: number; fix_by: number;
 }
 export interface Upgrade { deployment_id: string; package: PackageKey; version: string }
-export interface PastPlan { day: number; slots: number; upgrades: readonly Upgrade[] }
+export interface PastPlan { day: number; slots: number }
 export interface PlanInput {
   day: number; slots: number;
   /** The same object for as long as nothing but the day, the slots and the past plans changes. */
