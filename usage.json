@@ -1,0 +1,15 @@
+{
+  "workspace": "/Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory",
+  "sessions": 5,
+  "models": {
+    "claude-opus-5-5": {
+      "input": 4302,
+      "cache_write": 5449889,
+      "cache_read": 778653893,
+      "output": 1842453,
+      "first": "2026-12-20T14:15:38.588Z",
+      "last": "2026-12-20T18:47:36.673Z",
+      "sessions": 5
+    }
+  }
+}
