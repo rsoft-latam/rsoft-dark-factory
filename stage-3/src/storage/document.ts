@@ -22,7 +22,7 @@ const FIELDS = ["format", "seal", "state"];
 export class ForeignDocument extends Error {}
 
 export function writeDocument(state: State): string {
-  const text = JSON.stringify(writeSnapshot(state));
+  const text = writeSnapshot(state);
   return JSON.stringify({ format: FORMAT, seal: sealOf(FORMAT, text), state: text });
 }
 

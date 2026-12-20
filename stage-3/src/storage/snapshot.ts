@@ -6,9 +6,13 @@
 import type { Answer, Form } from "../domain/answers.ts";
 import { planAnswer } from "../domain/answers.ts";
 import type { Caller } from "../domain/callers.ts";
-import { Fleet, packagesOf, restoreRecord } from "../domain/fleet.ts";
+import { Fleet, restoreRecord } from "../domain/fleet.ts";
+import type { Since } from "../domain/history.ts";
 import { Ledger } from "../domain/ledger.ts";
-import type { Advisory, DeploymentRecord, Installed, Plan, Requirement } from "../domain/model.ts";
+import type { Completed } from "../domain/ledger.ts";
+import type {
+  Advisory, DeploymentRecord, Installed, Plan, Release, Requirement,
+} from "../domain/model.ts";
 import type { DueSum } from "../domain/risk-sums.ts";
 import type { PackageKey } from "../versions/index.ts";
 
@@ -53,82 +57,131 @@ export interface Saved {
   notedSums: [day: number, sums: number][];
 }
 
-export function writeSnapshot({ fleet, ledger }: State): Saved {
-  const releasePlace = new Map(fleet.catalog.published.map((one, place) => [one, place]));
-  const deploymentPlace = new Map([...fleet.deployments.keys()].map((id, place) => [id, place]));
-  const advisoryPlace = new Map([...fleet.advisories.byId.keys()].map((id, place) => [id, place]));
-  const installedRow = ({ release, written }: Installed): InstalledRow => {
-    const place = releasePlace.get(release)!;
-    return written === release.version ? place : [place, written];
-  };
-  const records = new Places((one: DeploymentRecord): RecordRow => [
-    deploymentPlace.get(one.deployment_id)!, one.criticality, one.windows,
-    one.running.map(installedRow), one.last_scan_day,
-  ]);
-  const sums = new Places((rows: readonly DueSum[]) =>
-    rows.map((one): SumRow => [one.fix_by, one.count, one.exploited, one.weight]),
-  );
-  const answerRow = ({ status, body }: Answer): AnswerRow => {
-    if (body.kind === "json") return ["json", status, body.value];
-    if (body.kind === "plan") return ["plan", body.plan.day, body.form];
-    return ["deployment", records.placeOf(body.record), body.form];
-  };
-
-  return {
-    day: fleet.day,
-    firstDay: fleet.history.firstDay,
-    teams: [...fleet.teams],
-    releases: fleet.catalog.published.map((one) => [
-      one.package, one.version, one.day, one.yanked, one.requires,
-    ]),
-    deployments: Array.from(fleet.deployments.values(), (one) => [
-      one.deployment_id, one.team_id, one.frozen.map(({ from, until }) => [from, until]),
-    ]),
-    advisories: [...fleet.advisories.byId.values()],
-    exposures: fleet.exposures.all().map((one) => [
-      deploymentPlace.get(one.deployment_id)!, advisoryPlace.get(one.advisory_id)!,
-      one.opened_day, one.fix_by,
-    ]),
-    plans: Array.from(fleet.plans.values(), (plan) => [
-      plan.day, plan.slots,
-      plan.groups.map((group) => [
-        releasePlace.get(fleet.catalog.find(group.package, group.version)!)!,
-        group.deployment_ids.map((id) => deploymentPlace.get(id)!),
-      ]),
-    ]),
-    tokens: fleet.callers.given(),
-    completed: Array.from(ledger.all(), (one) => [
-      one.caller, one.key, one.request, answerRow(one.answer),
-    ]),
-    noted: Array.from(fleet.history.notedDeployments(), ({ day, value }) => [
-      day, records.placeOf(value),
-    ]),
-    openedBefore: Array.from(fleet.history.notedOpenings(), ([id, advisory, day]) => [
-      deploymentPlace.get(id)!, advisoryPlace.get(advisory)!, day,
-    ]),
-    notedSums: fleet.history.notedSums().map(({ day, value }) => [day, sums.placeOf(value)]),
-    records: records.rows,
-    sums: sums.rows,
-  };
+/** The whole state as one JSON text. */
+export function writeSnapshot(state: State): string {
+  let writer = writers.get(state);
+  if (!writer) writers.set(state, (writer = new SnapshotWriter(state)));
+  return writer.write();
 }
 
-/** Gives each thing it meets a place, and keeps its row there. */
-class Places<Thing extends object, Row> {
-  readonly rows: Row[] = [];
-  readonly #places = new Map<Thing, number>();
-  readonly #rowOf: (thing: Thing) => Row;
+const writers = new WeakMap<State, SnapshotWriter>();
 
-  constructor(rowOf: (thing: Thing) => Row) {
+/**
+ * Writes one state again and again. Answers, records and notes never change once they are there,
+ * so their rows are kept as text, and only new ones are written.
+ */
+class SnapshotWriter {
+  readonly #state: State;
+  readonly #deploymentPlace: ReadonlyMap<string, number>;
+  readonly #releasePlace = new Map<Release, number>();
+  readonly #recordPlace = new Map<DeploymentRecord, number>();
+  readonly #records = new GrowingRows((one: DeploymentRecord, place): RecordRow => {
+    this.#recordPlace.set(one, place);
+    return [
+      this.#deploymentPlace.get(one.deployment_id)!, one.criticality, one.windows,
+      one.running.map((installed) => this.#installedRow(installed)), one.last_scan_day,
+    ];
+  });
+  readonly #noted = new GrowingRows(({ day, value }: Since<DeploymentRecord>): [number, number] => [
+    day, this.#recordPlace.get(value)!,
+  ]);
+  readonly #completed = new GrowingRows(
+    (one: Completed): [string, string, string, AnswerRow] => [
+      one.caller, one.key, one.request, this.#answerRow(one.answer),
+    ],
+  );
+
+  constructor(state: State) {
+    this.#state = state;
+    this.#deploymentPlace = new Map(
+      [...state.fleet.deployments.keys()].map((id, place) => [id, place]),
+    );
+  }
+
+  write(): string {
+    const { fleet, ledger } = this.#state;
+    const { published } = fleet.catalog;
+    for (let i = this.#releasePlace.size; i < published.length; i++) {
+      this.#releasePlace.set(published[i]!, i);
+    }
+    const small = JSON.stringify(this.#changingRows());
+    // Records come first: the rows of the other two name their places.
+    const records = this.#records.text(fleet.history.records);
+    const noted = this.#noted.text(fleet.history.noted);
+    const completed = this.#completed.text(ledger.all);
+    return `${small.slice(0, -1)},"records":${records},"noted":${noted},"completed":${completed}}`;
+  }
+
+  #changingRows(): Omit<Saved, "records" | "noted" | "completed"> {
+    const { fleet } = this.#state;
+    const placeOf = (id: string) => this.#deploymentPlace.get(id)!;
+    const advisoryPlace = new Map(
+      [...fleet.advisories.byId.keys()].map((id, place) => [id, place]),
+    );
+    const sums = [...new Set(fleet.history.notedSums().map(({ value }) => value))];
+    const sumsPlace = new Map(sums.map((one, place) => [one, place]));
+    return {
+      day: fleet.day,
+      firstDay: fleet.history.firstDay,
+      teams: [...fleet.teams],
+      releases: fleet.catalog.published.map((one) => [
+        one.package, one.version, one.day, one.yanked, one.requires,
+      ]),
+      deployments: Array.from(fleet.deployments.values(), (one) => [
+        one.deployment_id, one.team_id, one.frozen.map(({ from, until }) => [from, until]),
+      ]),
+      advisories: [...fleet.advisories.byId.values()],
+      exposures: fleet.exposures.all().map((one) => [
+        placeOf(one.deployment_id), advisoryPlace.get(one.advisory_id)!, one.opened_day, one.fix_by,
+      ]),
+      plans: Array.from(fleet.plans.values(), (plan) => [
+        plan.day, plan.slots,
+        plan.groups.map((group) => [
+          this.#releasePlace.get(fleet.catalog.find(group.package, group.version)!)!,
+          group.deployment_ids.map(placeOf),
+        ]),
+      ]),
+      tokens: fleet.callers.given(),
+      openedBefore: Array.from(fleet.history.notedOpenings(), ([id, advisory, day]) => [
+        placeOf(id), advisoryPlace.get(advisory)!, day,
+      ]),
+      sums: sums.map((rows) =>
+        rows.map((one): SumRow => [one.fix_by, one.count, one.exploited, one.weight]),
+      ),
+      notedSums: fleet.history.notedSums().map(({ day, value }) => [day, sumsPlace.get(value)!]),
+    };
+  }
+
+  #installedRow({ release, written }: Installed): InstalledRow {
+    const place = this.#releasePlace.get(release)!;
+    return written === release.version ? place : [place, written];
+  }
+
+  #answerRow({ status, body }: Answer): AnswerRow {
+    if (body.kind === "json") return ["json", status, body.value];
+    if (body.kind === "plan") return ["plan", body.plan.day, body.form];
+    return ["deployment", this.#recordPlace.get(body.record)!, body.form];
+  }
+}
+
+/** The JSON text of a list that only grows. A row is written once. */
+class GrowingRows<Thing> {
+  readonly #rowOf: (thing: Thing, place: number) => unknown;
+  #written = 0;
+  #text = "";
+
+  constructor(rowOf: (thing: Thing, place: number) => unknown) {
     this.#rowOf = rowOf;
   }
 
-  placeOf(thing: Thing): number {
-    let place = this.#places.get(thing);
-    if (place === undefined) {
-      place = this.rows.push(this.#rowOf(thing)) - 1;
-      this.#places.set(thing, place);
+  text(things: readonly Thing[]): string {
+    if (things.length > this.#written) {
+      const first = this.#written;
+      const rows = things.slice(first).map((thing, i) => this.#rowOf(thing, first + i));
+      this.#text += (first > 0 ? "," : "") + JSON.stringify(rows).slice(1, -1);
+      this.#written = things.length;
     }
-    return place;
+    return `[${this.#text}]`;
   }
 }
 
@@ -150,6 +203,7 @@ export function readSnapshot(saved: Saved): State {
   for (const [caller, digest] of saved.tokens) fleet.callers.give(caller, digest);
 
   const releases = fleet.catalog.published;
+  const asReleased = releases.map((one) => fleet.catalog.install(one, one.version));
   const records = saved.records.map((row): DeploymentRecord => {
     const [place, criticality, windows, running, last_scan_day] = row;
     return {
@@ -157,10 +211,9 @@ export function readSnapshot(saved: Saved): State {
       team_id: teamOf[place]!,
       criticality,
       windows,
-      running: running.map((one): Installed => {
-        const release = releases[Array.isArray(one) ? one[0] : one]!;
-        return fleet.catalog.install(release, Array.isArray(one) ? one[1] : release.version);
-      }),
+      running: running.map((one): Installed =>
+        Array.isArray(one) ? fleet.catalog.install(releases[one[0]]!, one[1]) : asReleased[one]!,
+      ),
       last_scan_day,
     };
   });
@@ -168,10 +221,10 @@ export function readSnapshot(saved: Saved): State {
   saved.deployments.forEach(([id, , frozen]) => {
     fleet.deployments.get(id)!.frozen = frozen.map(([from, until]) => ({ from, until }));
   });
-  for (const [day, place] of saved.noted) {
-    const record = records[place]!;
-    restoreRecord(fleet.deployments.get(record.deployment_id)!, record);
-    fleet.history.noteDeployment(record, packagesOf(record.running), day);
+  for (const record of records) fleet.history.records.push(record);
+  for (const [day, place] of saved.noted) fleet.history.noteDeployment(records[place]!, day);
+  for (const deployment of fleet.deployments.values()) {
+    restoreRecord(deployment, fleet.history.recordOn(deployment.deployment_id, saved.day));
   }
   for (const [place, advisory, opened_day] of saved.openedBefore) {
     const { advisory_id } = saved.advisories[advisory]!;

@@ -12,12 +12,15 @@ export interface Completed {
 }
 
 export class Ledger {
+  /** In the order they were completed. Only grows. */
+  readonly all: Completed[] = [];
   readonly #byCaller = new Map<string, Map<string, Completed>>();
 
   add(completed: Completed): void {
     let keys = this.#byCaller.get(completed.caller);
     if (!keys) this.#byCaller.set(completed.caller, (keys = new Map()));
     keys.set(completed.key, completed);
+    this.all.push(completed);
   }
 
   /** The answer already given to this request, or undefined when the key is new. */
@@ -28,10 +31,6 @@ export class Ledger {
       throw new Refusal("idempotency_key_reuse", "the key was used for a different request");
     }
     return completed.answer;
-  }
-
-  *all(): Generator<Completed> {
-    for (const keys of this.#byCaller.values()) yield* keys.values();
   }
 }
 

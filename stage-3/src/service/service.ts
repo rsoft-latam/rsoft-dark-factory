@@ -60,6 +60,8 @@ export class Service {
       isNew = false;
     }
     if (isNew) journal.replace(writeDocument(this.#state));
+    // Most of the document never changes again: written now, it is ready for the first export.
+    this.export();
   }
 
   get fleet(): Fleet {

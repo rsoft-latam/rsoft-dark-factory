@@ -63,7 +63,8 @@ export class Fleet {
   /** Notes the deployment as it is now, and returns the record. */
   noteRecord(deployment: Deployment, day: number): DeploymentRecord {
     const record = recordOf(deployment);
-    this.history.noteDeployment(record, deployment.packages, day);
+    this.history.records.push(record);
+    this.history.noteDeployment(record, day);
     return record;
   }
 
@@ -130,12 +131,12 @@ function setRunning(deployment: Deployment, running: readonly Installed[], day: 
   deployment.running = [...running].sort((a, b) =>
     compareText(a.release.package, b.release.package),
   );
-  deployment.packages = packagesOf(deployment.running);
+  deployment.packages = packagesOf(running);
   deployment.last_scan_day = day;
 }
 
 /** Released versions by package. */
-export function packagesOf(running: readonly Installed[]): Map<PackageKey, string> {
+function packagesOf(running: readonly Installed[]): Map<PackageKey, string> {
   return new Map(running.map(({ release }) => [release.package, release.version]));
 }
 
