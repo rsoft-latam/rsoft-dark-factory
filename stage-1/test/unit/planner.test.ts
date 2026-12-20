@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { plan } from '../../src/planner/index.ts';
+import { plan, quickPlan } from '../../src/planner/index.ts';
 import { startingPlan } from '../../src/planner/starting.ts';
 import type {
   PlanAdvisory, PlanDeployment, PlanExposure, PlanInput, PlanRelease, Upgrade,
@@ -54,7 +54,7 @@ function input(told: Told): PlanInput {
   }
   const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
   exposures.sort((a, b) => order(a.deployment_id, b.deployment_id) || order(a.advisory_id, b.advisory_id));
-  return { day: told.day, slots: told.slots, releases, advisories, deployments, exposures, pastPlans: [] };
+  return { day: told.day, slots: told.slots, state: {}, releases, advisories, deployments, exposures, pastPlans: [] };
 }
 
 /** Rules 3 and 4 of spec §1, checked from the words of the specification. */
@@ -85,7 +85,7 @@ function keepsTheRules(told: PlanInput, upgrades: readonly Upgrade[]): void {
 
 const below = (fixed: string): Range[] => [{ introduced: null, fixed }];
 
-test('rules 3 and 4 hold on random fleets, for both policies, and the input is left alone', () => {
+test('rules 3 and 4 hold on random fleets, for every policy, and the input is left alone', () => {
   for (let seed = 1; seed <= 400; seed += 1) {
     const next = random(seed);
     const names = Array.from({ length: 1 + next(5) }, (_, i) => ['constructor', 'a-b', 'a', 'z0', '0'][i]!);
@@ -124,6 +124,11 @@ test('rules 3 and 4 hold on random fleets, for both policies, and the input is l
     keepsTheRules(told, startingPlan(told));
     assert.deepEqual(told, before, 'the input is not changed');
     assert.deepEqual(plan(told), upgrades, 'the same input gives the same plan');
+    // The quick plan keeps its ranking while the state is the same: ask about a whole week.
+    for (let ahead = 0; ahead < 7; ahead += 1) {
+      const later = { ...told, day: told.day + ahead, slots: next(12) };
+      keepsTheRules(later, quickPlan(later));
+    }
   }
 });
 
@@ -138,6 +143,20 @@ test('rule 4: an exposure is closed even when a newer release only trades it for
     deployments: [{ id: 'd1', runs: { a: '1.0.0' } }],
   });
   assert.deepEqual(plan(told), [{ deployment_id: 'd1', package: 'a', version: '1.1.0' }]);
+});
+
+test('the quick plan sees a new state', () => {
+  const told = input({
+    day: 0, slots: 1,
+    releases: { a: ['1.0.0', '1.1.0'] },
+    advisories: [{ advisory_id: 'A1', package: 'a', ranges: below('1.1.0') }],
+    deployments: [{ id: 'd1', runs: { a: '1.0.0' } }],
+  });
+  assert.equal(quickPlan(told).length, 1);
+  assert.equal(quickPlan({ ...told, day: 1 }).length, 1);
+  const upgraded = new Map([...told.deployments].map(([id, deployment]) =>
+    [id, { ...deployment, packages: new Map([['a', '1.1.0']]) }]));
+  assert.deepEqual(quickPlan({ ...told, state: {}, deployments: upgraded, exposures: [] }), []);
 });
 
 test('one upgrade goes to a release that closes every exposure of the package', () => {

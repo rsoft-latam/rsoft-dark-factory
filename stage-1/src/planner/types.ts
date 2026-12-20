@@ -18,6 +18,8 @@ export interface Upgrade { deployment_id: string; package: string; version: stri
 export interface PastPlan { day: number; slots: number; upgrades: readonly Upgrade[] }
 export interface PlanInput {
   day: number; slots: number;
+  /** The same object for as long as nothing but the day, the slots and the past plans changes. */
+  state: object;
   /** Per package, oldest version first. */
   releases: ReadonlyMap<string, readonly PlanRelease[]>;
   advisories: ReadonlyMap<string, PlanAdvisory>;
