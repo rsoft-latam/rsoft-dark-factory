@@ -161,7 +161,7 @@ class Dashboard(unittest.TestCase):
         wide = self.page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
         self.assertEqual(wide, 0, f"{name} scrolls sideways")
         if SHOTS:
-            size = "wide" if self.page.viewport_size["width"] > 600 else "phone"
+            size = "wide" if self.page.viewport_size["width"] > 600 else "phone" if self.page.viewport_size["width"] == 390 else "tiny"
             self.page.screenshot(path=pathlib.Path(SHOTS) / f"{name}-{size}.png", full_page="full" in name)
 
     # ---- the states ----
