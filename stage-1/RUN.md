@@ -74,6 +74,23 @@ docker logs exposure-1 2>&1 | grep 'using the starting policy'
 
 No output means that it has not happened since the container was created.
 
+## Many plans at once
+
+Every request must be answered within a second, and plans are made one after another. When the last
+second already went into planning, the next plans come from a quicker planner. They keep the same rules,
+but may choose less well. Each one leaves a line:
+
+```
+plan for day 38: using the quick planner, because planning took 305 ms of the last second on the same state
+```
+
+This is normal when many plans are asked for together. With one plan a day, it should not appear. To
+look for it:
+
+```sh
+docker logs exposure-1 2>&1 | grep 'using the quick planner'
+```
+
 ## Tests
 
 They need Node 24 on your machine and nothing to install. From this folder:
