@@ -1,0 +1,568 @@
+{
+ "about": "Made with the stage-2 service: requests with their answers, what it showed, and then its export.",
+ "requests": [
+  {
+   "path": "/releases",
+   "caller": "feed",
+   "key": "s2-1",
+   "body": {
+    "ecosystem": "heron",
+    "package": "libz",
+    "version": "1.0",
+    "day": 0
+   },
+   "status": 201,
+   "answer": {
+    "release": {
+     "ecosystem": "heron",
+     "package": "libz",
+     "version": "1.0",
+     "day": 0
+    }
+   }
+  },
+  {
+   "path": "/releases",
+   "caller": "feed",
+   "key": "s2-2",
+   "body": {
+    "ecosystem": "heron",
+    "package": "libz",
+    "version": "1.1",
+    "day": 0
+   },
+   "status": 201,
+   "answer": {
+    "release": {
+     "ecosystem": "heron",
+     "package": "libz",
+     "version": "1.1",
+     "day": 0
+    }
+   }
+  },
+  {
+   "path": "/releases",
+   "caller": "feed",
+   "key": "s2-3",
+   "body": {
+    "ecosystem": "heron",
+    "package": "libz",
+    "version": "2.0",
+    "day": 0
+   },
+   "status": 201,
+   "answer": {
+    "release": {
+     "ecosystem": "heron",
+     "package": "libz",
+     "version": "2.0",
+     "day": 0
+    }
+   }
+  },
+  {
+   "path": "/releases",
+   "caller": "feed",
+   "key": "s2-4",
+   "body": {
+    "package": "libz",
+    "version": "1.0.0",
+    "day": 0
+   },
+   "status": 201,
+   "answer": {
+    "release": {
+     "ecosystem": "plain",
+     "package": "libz",
+     "version": "1.0.0",
+     "day": 0
+    }
+   }
+  },
+  {
+   "path": "/releases",
+   "caller": "feed",
+   "key": "s2-5",
+   "body": {
+    "package": "libz",
+    "version": "1.2.0",
+    "day": 0
+   },
+   "status": 201,
+   "answer": {
+    "release": {
+     "ecosystem": "plain",
+     "package": "libz",
+     "version": "1.2.0",
+     "day": 0
+    }
+   }
+  },
+  {
+   "path": "/advisories",
+   "caller": "feed",
+   "key": "s2-6",
+   "body": {
+    "advisory_id": "A1",
+    "package": "libz",
+    "ranges": [
+     {
+      "introduced": null,
+      "fixed": "1.1.0"
+     }
+    ],
+    "severity": 90,
+    "likelihood": 120,
+    "day": 0,
+    "ecosystem": "heron"
+   },
+   "status": 201,
+   "answer": {
+    "advisory": {
+     "advisory_id": "A1",
+     "ecosystem": "heron",
+     "package": "libz",
+     "ranges": [
+      {
+       "introduced": null,
+       "fixed": "1.1.0"
+      }
+     ],
+     "severity": 90,
+     "likelihood": 120,
+     "published_day": 0,
+     "exploited_day": null
+    }
+   }
+  },
+  {
+   "path": "/deployments/d1/scans",
+   "caller": "scanner",
+   "key": "s2-7",
+   "body": {
+    "day": 1,
+    "packages": [
+     {
+      "ecosystem": "heron",
+      "package": "libz",
+      "version": "1.0.0"
+     },
+     {
+      "package": "libz",
+      "version": "1.0.0"
+     }
+    ]
+   },
+   "status": 200,
+   "answer": {
+    "deployment": {
+     "deployment_id": "d1",
+     "team_id": "t1",
+     "criticality": 3,
+     "windows": [
+      0,
+      3
+     ],
+     "packages": [
+      {
+       "ecosystem": "heron",
+       "package": "libz",
+       "version": "1.0.0"
+      },
+      {
+       "ecosystem": "plain",
+       "package": "libz",
+       "version": "1.0.0"
+      }
+     ],
+     "last_scan_day": 1
+    }
+   }
+  },
+  {
+   "path": "/advisories",
+   "caller": "feed",
+   "key": "s2-8",
+   "body": {
+    "advisory_id": "A2",
+    "package": "libz",
+    "ranges": [
+     {
+      "introduced": "1.0.0",
+      "fixed": "1.2.0"
+     }
+    ],
+    "severity": 45,
+    "likelihood": 120,
+    "day": 2
+   },
+   "status": 201,
+   "answer": {
+    "advisory": {
+     "advisory_id": "A2",
+     "ecosystem": "plain",
+     "package": "libz",
+     "ranges": [
+      {
+       "introduced": "1.0.0",
+       "fixed": "1.2.0"
+      }
+     ],
+     "severity": 45,
+     "likelihood": 120,
+     "published_day": 2,
+     "exploited_day": null
+    }
+   }
+  },
+  {
+   "path": "/deployments/d3/scans",
+   "caller": "scanner",
+   "key": "s2-9",
+   "body": {
+    "day": 2,
+    "packages": [
+     {
+      "package": "libz",
+      "version": "1.0.0"
+     }
+    ]
+   },
+   "status": 200,
+   "answer": {
+    "deployment": {
+     "deployment_id": "d3",
+     "team_id": "t2",
+     "criticality": 5,
+     "windows": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "packages": [
+      {
+       "ecosystem": "plain",
+       "package": "libz",
+       "version": "1.0.0"
+      }
+     ],
+     "last_scan_day": 2
+    }
+   }
+  },
+  {
+   "path": "/yanks",
+   "caller": "feed",
+   "key": "s2-10",
+   "body": {
+    "ecosystem": "heron",
+    "package": "libz",
+    "version": "1.1.0",
+    "day": 3
+   },
+   "status": 200,
+   "answer": {
+    "yank": {
+     "ecosystem": "heron",
+     "package": "libz",
+     "version": "1.1",
+     "day": 3
+    }
+   }
+  },
+  {
+   "path": "/freezes",
+   "caller": "t2",
+   "key": "s2-11",
+   "body": {
+    "deployment_id": "d3",
+    "from": 9,
+    "until": 10,
+    "day": 3
+   },
+   "status": 201,
+   "answer": {
+    "freeze": {
+     "deployment_id": "d3",
+     "from": 9,
+     "until": 10,
+     "day": 3
+    }
+   }
+  },
+  {
+   "path": "/advisories/A2/exploited",
+   "caller": "feed",
+   "key": "s2-12",
+   "body": {
+    "day": 4
+   },
+   "status": 200,
+   "answer": {
+    "advisory": {
+     "advisory_id": "A2",
+     "ecosystem": "plain",
+     "package": "libz",
+     "ranges": [
+      {
+       "introduced": "1.0.0",
+       "fixed": "1.2.0"
+      }
+     ],
+     "severity": 45,
+     "likelihood": 120,
+     "published_day": 2,
+     "exploited_day": 4
+    }
+   }
+  },
+  {
+   "path": "/deployments/d1/changes",
+   "caller": "ops",
+   "key": "s2-13",
+   "body": {
+    "day": 4,
+    "criticality": 5
+   },
+   "status": 200,
+   "answer": {
+    "deployment": {
+     "deployment_id": "d1",
+     "team_id": "t1",
+     "criticality": 5,
+     "windows": [
+      0,
+      3
+     ],
+     "packages": [
+      {
+       "ecosystem": "heron",
+       "package": "libz",
+       "version": "1.0.0"
+      },
+      {
+       "ecosystem": "plain",
+       "package": "libz",
+       "version": "1.0.0"
+      }
+     ],
+     "last_scan_day": 1
+    }
+   }
+  },
+  {
+   "path": "/plans",
+   "caller": "ops",
+   "key": "s2-14",
+   "body": {
+    "day": 4,
+    "slots": 1
+   },
+   "status": 201,
+   "answer": {
+    "plan": {
+     "day": 4,
+     "slots": 1,
+     "upgrades": [
+      {
+       "deployment_id": "d3",
+       "ecosystem": "plain",
+       "package": "libz",
+       "version": "1.2.0"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "path": "/plans",
+   "caller": "ops",
+   "key": "s2-15",
+   "body": {
+    "day": 6,
+    "slots": 2
+   },
+   "status": 201,
+   "answer": {
+    "plan": {
+     "day": 6,
+     "slots": 2,
+     "upgrades": [
+      {
+       "deployment_id": "d3",
+       "ecosystem": "plain",
+       "package": "libz",
+       "version": "1.2.0"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "path": "/yanks",
+   "caller": "feed",
+   "key": "s2-16",
+   "body": {
+    "ecosystem": "heron",
+    "package": "libz",
+    "version": "9",
+    "day": 6
+   },
+   "status": 409,
+   "answer": {
+    "error": {
+     "code": "unknown_release",
+     "message": "heron/libz 9 is not released"
+    }
+   }
+  }
+ ],
+ "shown": {
+  "summary": {
+   "day": 6,
+   "open_exposures": 3,
+   "overdue": 0,
+   "exploited_open": 2,
+   "risk": 4950
+  },
+  "exposures": [
+   {
+    "deployment_id": "d1",
+    "advisory_id": "A1",
+    "ecosystem": "heron",
+    "package": "libz",
+    "version": "1.0.0",
+    "opened_day": 1,
+    "fix_by": 8,
+    "exploited": false,
+    "overdue": false
+   },
+   {
+    "deployment_id": "d1",
+    "advisory_id": "A2",
+    "ecosystem": "plain",
+    "package": "libz",
+    "version": "1.0.0",
+    "opened_day": 2,
+    "fix_by": 92,
+    "exploited": true,
+    "overdue": false
+   },
+   {
+    "deployment_id": "d3",
+    "advisory_id": "A2",
+    "ecosystem": "plain",
+    "package": "libz",
+    "version": "1.0.0",
+    "opened_day": 2,
+    "fix_by": 92,
+    "exploited": true,
+    "overdue": false
+   }
+  ],
+  "deployments": [
+   {
+    "deployment_id": "d1",
+    "team_id": "t1",
+    "criticality": 5,
+    "windows": [
+     0,
+     3
+    ],
+    "packages": [
+     {
+      "ecosystem": "heron",
+      "package": "libz",
+      "version": "1.0.0"
+     },
+     {
+      "ecosystem": "plain",
+      "package": "libz",
+      "version": "1.0.0"
+     }
+    ],
+    "last_scan_day": 1
+   },
+   {
+    "deployment_id": "d2",
+    "team_id": "t1",
+    "criticality": 1,
+    "windows": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "packages": [],
+    "last_scan_day": null
+   },
+   {
+    "deployment_id": "d3",
+    "team_id": "t2",
+    "criticality": 5,
+    "windows": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "packages": [
+     {
+      "ecosystem": "plain",
+      "package": "libz",
+      "version": "1.0.0"
+     }
+    ],
+    "last_scan_day": 2
+   }
+  ],
+  "advisories": [
+   {
+    "advisory_id": "A1",
+    "ecosystem": "heron",
+    "package": "libz",
+    "ranges": [
+     {
+      "introduced": null,
+      "fixed": "1.1.0"
+     }
+    ],
+    "severity": 90,
+    "likelihood": 120,
+    "published_day": 0,
+    "exploited_day": null
+   },
+   {
+    "advisory_id": "A2",
+    "ecosystem": "plain",
+    "package": "libz",
+    "ranges": [
+     {
+      "introduced": "1.0.0",
+      "fixed": "1.2.0"
+     }
+    ],
+    "severity": 45,
+    "likelihood": 120,
+    "published_day": 2,
+    "exploited_day": 4
+   }
+  ]
+ },
+ "document": {
+  "format": "exposure-state/2",
+  "seal": "HO6LkWi6oTz0ff65Fjvdb4zY-rcCtoWpIgvj_fLdsNY",
+  "state": "{\"day\":6,\"teams\":[\"t1\",\"t2\"],\"releases\":[[\"heron/libz\",\"1.0\",0,false],[\"heron/libz\",\"1.1\",0,true],[\"heron/libz\",\"2.0\",0,false],[\"plain/libz\",\"1.0.0\",0,false],[\"plain/libz\",\"1.2.0\",0,false]],\"deployments\":[[\"d1\",\"t1\",5,[0,3],[[0,\"1.0.0\"],3],1,[]],[\"d2\",\"t1\",1,[0,1,2,3,4,5,6],[],null,[]],[\"d3\",\"t2\",5,[0,1,2,3,4,5,6],[3],2,[[9,10]]]],\"advisories\":[{\"advisory_id\":\"A1\",\"package\":\"heron/libz\",\"ranges\":[{\"introduced\":null,\"fixed\":\"1.1.0\"}],\"severity\":90,\"likelihood\":120,\"published_day\":0,\"exploited_day\":null},{\"advisory_id\":\"A2\",\"package\":\"plain/libz\",\"ranges\":[{\"introduced\":\"1.0.0\",\"fixed\":\"1.2.0\"}],\"severity\":45,\"likelihood\":120,\"published_day\":2,\"exploited_day\":4}],\"exposures\":[[0,\"A1\",1,8],[0,\"A2\",2,92],[2,\"A2\",2,92]],\"plans\":[[4,1,[[4,[2]]]],[6,2,[[4,[2]]]]],\"tokens\":[[{\"role\":\"feed\"},\"LQcO_HjD2iOZzkvJEJSuLTuIyss77MG97f7_SDXDUUs\"],[{\"role\":\"scanner\"},\"Z5Tbla5nDbs-IhSdGvZ2XzscXkg8rP993SQb9GvHph0\"],[{\"role\":\"ops\"},\"BBCGN08gZzstNoG0BXOugX22VcOZNizQggXPd8ghftA\"],[{\"role\":\"team\",\"team_id\":\"t1\"},\"6OwrnmRQPMbOmGqyc7bhtlDQXeQ2GWJbECz04DlYUeQ\"],[{\"role\":\"team\",\"team_id\":\"t2\"},\"kj2pzGV1uhicvn9rDbvsvdChrSpyLFYRMrL1P0evV7Y\"]],\"completed\":[[\"feed\",\"s2-1\",\"r3PtrYh4flQ3Ox2bCJPwZ4yEMZ-Mof5rrkDkvCaSHlg\",[\"json\",201,{\"release\":{\"ecosystem\":\"heron\",\"package\":\"libz\",\"version\":\"1.0\",\"day\":0}}]],[\"feed\",\"s2-2\",\"FmEdQfSiSpz1hTWouYPuzR9GrhyflGtI-7fWvvIjtbg\",[\"json\",201,{\"release\":{\"ecosystem\":\"heron\",\"package\":\"libz\",\"version\":\"1.1\",\"day\":0}}]],[\"feed\",\"s2-3\",\"wtg_GzLc3Sy_d5RizuSeXoo2h5_vYgfgTNiH-Jm0Srk\",[\"json\",201,{\"release\":{\"ecosystem\":\"heron\",\"package\":\"libz\",\"version\":\"2.0\",\"day\":0}}]],[\"feed\",\"s2-4\",\"EigaAR8sERNf9dVdx8GXZalo7Vhoaq-0OzkmFGiDDns\",[\"json\",201,{\"release\":{\"ecosystem\":\"plain\",\"package\":\"libz\",\"version\":\"1.0.0\",\"day\":0}}]],[\"feed\",\"s2-5\",\"J9JRLohMy-SNrxg3o4eg5ITYbV4ZtdpIjiEMwLbyE2k\",[\"json\",201,{\"release\":{\"ecosystem\":\"plain\",\"package\":\"libz\",\"version\":\"1.2.0\",\"day\":0}}]],[\"feed\",\"s2-6\",\"XG9tReSmyv7dog-HWcvGqXnuQljBPEtfK6-IrhKaiQY\",[\"json\",201,{\"advisory\":{\"advisory_id\":\"A1\",\"ecosystem\":\"heron\",\"package\":\"libz\",\"ranges\":[{\"introduced\":null,\"fixed\":\"1.1.0\"}],\"severity\":90,\"likelihood\":120,\"published_day\":0,\"exploited_day\":null}}]],[\"feed\",\"s2-8\",\"VZlVHir72c8I8wNEA0HaHjcHsZ2ONR8U1gqrZ4_lr0A\",[\"json\",201,{\"advisory\":{\"advisory_id\":\"A2\",\"ecosystem\":\"plain\",\"package\":\"libz\",\"ranges\":[{\"introduced\":\"1.0.0\",\"fixed\":\"1.2.0\"}],\"severity\":45,\"likelihood\":120,\"published_day\":2,\"exploited_day\":null}}]],[\"feed\",\"s2-10\",\"OLgnTgT88_6mmz1_6_2odHWcqMfdrq8f2wa0RRjkfEU\",[\"json\",200,{\"yank\":{\"ecosystem\":\"heron\",\"package\":\"libz\",\"version\":\"1.1\",\"day\":3}}]],[\"feed\",\"s2-12\",\"LitKWsTfVZUpoqsiUQhELoGX4ShQ6GU_5A_FZzj4hJ0\",[\"json\",200,{\"advisory\":{\"advisory_id\":\"A2\",\"ecosystem\":\"plain\",\"package\":\"libz\",\"ranges\":[{\"introduced\":\"1.0.0\",\"fixed\":\"1.2.0\"}],\"severity\":45,\"likelihood\":120,\"published_day\":2,\"exploited_day\":4}}]],[\"feed\",\"s2-16\",\"GZqqQAjCWSNHJBNrrGjrPvyPoyB0ZkA7p05qjvkUo7Y\",[\"json\",409,{\"error\":{\"code\":\"unknown_release\",\"message\":\"heron/libz 9 is not released\"}}]],[\"scanner\",\"s2-7\",\"ZKghJgcX7YaZoKDPheBobhOEY7lDNcYQZG_J8SnS1lE\",[\"deployment\",0,3,[0,3],[[0,\"1.0.0\"],3],1,\"current\"]],[\"scanner\",\"s2-9\",\"YHJ6D_NXTTizZUqO3oO2JSfIwgrDObFrXCF8rC6kDnc\",[\"deployment\",2,5,[0,1,2,3,4,5,6],[3],2,\"current\"]],[\"team/t2\",\"s2-11\",\"Ijyr7UXnkSdw9DaKvaF4bn9hhFBIPGXlFbFnh1azQxQ\",[\"json\",201,{\"freeze\":{\"deployment_id\":\"d3\",\"from\":9,\"until\":10,\"day\":3}}]],[\"ops\",\"s2-13\",\"JbidQ0XGpruVMB72uGaO87q_DUR0tBGGjcEa0luINzs\",[\"deployment\",0,5,[0,3],[[0,\"1.0.0\"],3],1,\"current\"]],[\"ops\",\"s2-14\",\"qWMhPX-JJn3iYlJccqzN1U5-TiVd6ocrVieZkJSnMFg\",[\"plan\",4,\"current\"]],[\"ops\",\"s2-15\",\"oGyPfEZ3uzIoO7BTQZHrq8DVnGKNYYaG73wGgSBQKBI\",[\"plan\",6,\"current\"]]]}"
+ }
+}
