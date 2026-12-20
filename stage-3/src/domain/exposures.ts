@@ -10,15 +10,10 @@ export function fixByDay(openedDay: number, severity: number): number {
   return openedDay + 180;
 }
 
-/** An open exposure's weight on a day (section 11). */
-export function weightOn(
-  day: number,
-  exposure: Exposure,
-  advisory: Advisory,
-  criticality: number,
-): number {
-  const exploited = advisory.exploited_day !== null && advisory.exploited_day <= day;
-  return criticality * advisory.severity * (exploited ? 10 : 1) * (day > exposure.fix_by ? 5 : 1);
+/** Told of every exposure that opens or closes. A new version alone is neither. */
+export interface ExposureWatcher {
+  opened(exposure: Exposure): void;
+  closed(exposure: Exposure): void;
 }
 
 /** The open exposures of every deployment. */
@@ -28,8 +23,11 @@ export class ExposureBook {
   /** All of them in one list, until any changes. */
   #all: readonly Exposure[] | null = null;
 
+  readonly #watcher: ExposureWatcher;
+
   /** For the deployments with these ids, given in order. */
-  constructor(deploymentIds: readonly string[]) {
+  constructor(deploymentIds: readonly string[], watcher: ExposureWatcher) {
+    this.#watcher = watcher;
     this.#byDeployment = new Map(deploymentIds.map((id) => [id, []]));
   }
 
@@ -48,6 +46,7 @@ export class ExposureBook {
   restore(exposure: Exposure): void {
     this.#byDeployment.get(exposure.deployment_id)!.push(exposure);
     this.#all = null;
+    this.#watcher.opened(exposure);
   }
 
   /** Closes the exposure, if it is open. */
@@ -56,6 +55,7 @@ export class ExposureBook {
     if (!known) return;
     open.splice(place, 1);
     this.#all = null;
+    this.#watcher.closed(known);
   }
 
   /** The exposure holds, at this version: opens it, or keeps it open from the day it opened. */
@@ -74,6 +74,12 @@ export class ExposureBook {
         };
     open.splice(place, known ? 1 : 0, exposure);
     this.#all = null;
+    if (!known) this.#watcher.opened(exposure);
+  }
+
+  /** The open exposure of a deployment to an advisory. */
+  find(deployment: Deployment, advisory: Advisory): Exposure | undefined {
+    return this.#find(deployment, advisory).known;
   }
 
   /** The deployment's list, the exposure's place in it, and the exposure if it is open. */

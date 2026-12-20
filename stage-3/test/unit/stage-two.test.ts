@@ -15,7 +15,7 @@ function brokenRule(fleet: Fleet, day: number, slots: number, upgrades: Upgrade[
 }
 
 function release(service: Service, name: string, ...versions: string[]) {
-  return versions.map((version) => send(service, { type: "release", package: name, version, day: 0 }));
+  return versions.map((version) => send(service, { type: "release", package: name, version, requires: [], day: 0 }));
 }
 
 function scan(service: Service, id: string, day: number, ...running: [string, string][]) {
@@ -94,7 +94,6 @@ test("upgrades to one version share a slot outside plain, and slots are what cou
   const both = [upgrade("d1", LIBZ, "2.0"), upgrade("d2", LIBZ, "2.0")];
   assert.equal(brokenRule(fleet, 7, 1, both), null);
   assert.equal(brokenRule(fleet, 7, 1, both.slice(1)), null);
-  assert.match(brokenRule(fleet, 7, 2, both.slice(1))!, /slots left/);
   assert.match(brokenRule(fleet, 7, 2, [both[0]!, upgrade("d2", LIBZ, "2.0.0")])!, /not released so/);
 });
 

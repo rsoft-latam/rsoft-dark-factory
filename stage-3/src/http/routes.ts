@@ -1,17 +1,17 @@
 /** Every endpoint: who may call it, how its input is read and what it answers. */
 import type { Answer } from "../domain/answers.ts";
-import { advisoryAnswer, deploymentAnswer, json } from "../domain/answers.ts";
+import { advisoryAnswer, json, recordAnswer } from "../domain/answers.ts";
 import { maySee } from "../domain/callers.ts";
 import type { Caller } from "../domain/callers.ts";
 import type { Command } from "../domain/commands.ts";
 import type { Advisory, Deployment } from "../domain/model.ts";
-import { listExposures, summarize } from "../domain/queries.ts";
+import { listExposures, recordOn, summarize } from "../domain/queries.ts";
 import { Refusal } from "../domain/refusal.ts";
 import type { Service } from "../service/service.ts";
 import {
   readAdvisory, readChange, readExploited, readFreeze, readPlan, readRelease, readScan, readToken, readYank,
 } from "./bodies.ts";
-import { readExposureQuery } from "./queries.ts";
+import { readDay, readExposureQuery } from "./queries.ts";
 
 type Role = Caller["role"];
 
@@ -81,7 +81,11 @@ const queries: QueryRoute[] = [
     method: "GET",
     path: ["deployments", "*"],
     roles: ["team", "ops"],
-    answer: (service, caller, id) => deploymentAnswer(findVisible(service, caller, id)),
+    answer: (service, caller, id, query) => {
+      const { deployment_id } = findVisible(service, caller, id);
+      const day = readDay(query, service.fleet);
+      return recordAnswer(recordOn(service.fleet, deployment_id, day));
+    },
   },
   {
     method: "GET",
@@ -93,7 +97,7 @@ const queries: QueryRoute[] = [
         only === null
           ? visibleIds(service, caller)
           : [findVisible(service, caller, only).deployment_id];
-      const page = { deploymentIds, ...readExposureQuery(query) };
+      const page = { deploymentIds, ...readExposureQuery(query, service.fleet) };
       return json(200, listExposures(service.fleet, page));
     },
   },
@@ -101,8 +105,7 @@ const queries: QueryRoute[] = [
     method: "GET",
     path: ["summary"],
     roles: ["ops"],
-    answer: (service) =>
-      json(200, service.untilChange("summary", () => summarize(service.fleet))),
+    answer: ({ fleet }, _caller, _id, query) => json(200, summarize(fleet, readDay(query, fleet))),
   },
 ];
 

@@ -1,10 +1,17 @@
 /** What the service knows about: the things of the specification, without behaviour. */
 import type { PackageKey, Range } from "../versions/index.ts";
 
+/** A release needs this package to run beside it, at a version inside the range. */
+export interface Requirement {
+  readonly package: PackageKey;
+  readonly range: Range;
+}
+
 export interface Release {
   readonly package: PackageKey;
   readonly version: string;
   readonly day: number;
+  readonly requires: readonly Requirement[];
   /** No plan upgrades to a yanked release. A deployment may still run it. */
   yanked: boolean;
 }

@@ -5,10 +5,10 @@
 import type { Caller } from "./callers.ts";
 import type { Command } from "./commands.ts";
 import type { Fleet } from "./fleet.ts";
-import type { Advisory, Deployment, UpgradeGroup } from "./model.ts";
+import type { Advisory, Deployment, Release, UpgradeGroup } from "./model.ts";
 import type { Answer } from "./answers.ts";
 import {
-  advisoryAnswer, deploymentAnswer, freezeAnswer, planAnswer, releaseAnswer, tokenAnswer, yankAnswer,
+  advisoryAnswer, freezeAnswer, planAnswer, recordAnswer, releaseAnswer, tokenAnswer, yankAnswer,
 } from "./answers.ts";
 
 export type Effect =
@@ -30,8 +30,8 @@ export type Effect =
 
 /** Makes the change and returns the answer to the request that asked for it. */
 export function applyEffect(fleet: Fleet, effect: Effect): Answer {
+  if (effect.day > fleet.day) fleet.beginDay(effect.day);
   const answer = change(fleet, effect);
-  fleet.day = Math.max(fleet.day, effect.day);
   if (effect.type !== "plan" && effect.type !== "token") fleet.state = {};
   return answer;
 }
@@ -39,7 +39,8 @@ export function applyEffect(fleet: Fleet, effect: Effect): Answer {
 function change(fleet: Fleet, effect: Effect): Answer {
   switch (effect.type) {
     case "release": {
-      const release = { package: effect.package, version: effect.version, day: effect.day, yanked: false };
+      const { package: key, version, day, requires } = effect;
+      const release: Release = { package: key, version, day, requires, yanked: false };
       fleet.catalog.add(release);
       return releaseAnswer(release);
     }
@@ -57,10 +58,8 @@ function change(fleet: Fleet, effect: Effect): Answer {
       return advisoryAnswer(201, advisory);
     }
     case "exploited": {
-      const known = fleet.advisories.get(effect.advisory_id)!;
-      const advisory = { ...known, exploited_day: effect.day };
-      fleet.advisories.replace(advisory);
-      return advisoryAnswer(200, advisory);
+      const advisory = fleet.advisories.get(effect.advisory_id)!;
+      return advisoryAnswer(200, fleet.flagExploited(advisory, effect.day));
     }
     case "scan": {
       const deployment = deploymentOf(fleet, effect.deployment_id);
@@ -69,13 +68,13 @@ function change(fleet: Fleet, effect: Effect): Answer {
         written: one.version,
       }));
       fleet.recordScan(deployment, running, effect.day);
-      return deploymentAnswer(deployment);
+      return recordAnswer(fleet.noteRecord(deployment, effect.day));
     }
     case "change": {
       const deployment = deploymentOf(fleet, effect.deployment_id);
-      deployment.criticality = effect.criticality ?? deployment.criticality;
-      deployment.windows = effect.windows ?? deployment.windows;
-      return deploymentAnswer(deployment);
+      if (effect.criticality !== undefined) fleet.setCriticality(deployment, effect.criticality);
+      if (effect.windows !== undefined) deployment.windows = effect.windows;
+      return recordAnswer(fleet.noteRecord(deployment, effect.day));
     }
     case "yank": {
       const release = fleet.catalog.find(effect.package, effect.version)!;

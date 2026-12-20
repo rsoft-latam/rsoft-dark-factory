@@ -38,7 +38,7 @@ test("a service that starts again continues where the last answer left it", () =
 
 test("a last line cut short is dropped, and the journal goes on after it", () => {
   const folder = temporaryFolder();
-  const file = join(folder, "journal-2.ndjson");
+  const file = join(folder, "journal-3.ndjson");
   const before = lived(folder).export().toString();
   appendFileSync(file, '{"caller":"ops","key":"half"');
   const second = startService(folder);
@@ -67,7 +67,7 @@ test("an import of anything else is refused and changes nothing", () => {
   const document = JSON.parse(before);
   const edited = { ...document, state: document.state.replace("A1", "A2") };
   const foreign = [null, [], {}, "x", 5, edited, { ...document, more: 1 },
-    { ...document, format: "exposure-state/3" }, { seal: document.seal, state: document.state }];
+    { ...document, format: "exposure-state/4" }, { seal: document.seal, state: document.state }];
   for (const one of foreign) {
     assert.throws(() => service.import(one), { code: "validation_failed" });
   }
@@ -84,7 +84,7 @@ test("an answer is repeated as it was, whatever happened since", () => {
   send(service, { type: "change", deployment_id: "d1", criticality: 1, windows: [6], day: 2 });
   scan(service, "d1", 3, {});
   assert.deepEqual(send(service, command, "k"), first);
-  const early = { type: "release", package: "plain/libz", version: "3.0.0", day: 1 } as const;
+  const early = { type: "release", package: "plain/libz", version: "3.0.0", requires: [], day: 1 } as const;
   const refused = send(service, early, "late");
   assert.equal(refused.body.error.code, "stale_time");
   assert.deepEqual(send(service, early, "late"), refused);

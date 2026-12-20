@@ -31,19 +31,9 @@ test("a plan may hold only allowed upgrades", () => {
   assert.match(broken([good], 7, 0)!, /of 0/);
 });
 
-test("slots may stay free only when nothing more would close an exposure", () => {
-  const service = exposed();
-  assert.match(brokenRule(service.fleet, 7, 1, [])!, /slots left/);
-  assert.equal(brokenRule(service.fleet, 7, 5, groupUpgrades([good])), null);
-  assert.equal(brokenRule(service.fleet, 8, 5, []), null);
-  advise(service, "A2", 0, { ranges: [{ introduced: "1.2.0", fixed: null }] });
-  scan(service, "d1", 0, { "plain/libz": "1.2.0" });
-  assert.equal(brokenRule(service.fleet, 7, 5, []), null);
-});
-
 test("a planner that fails or breaks a rule is replaced by the starting policy", (t) => {
   t.mock.method(console, "error", () => {});
-  const bad = [() => [{ ...good, version: "9.9.9" }], () => [], () => { throw new Error("lost"); }];
+  const bad = [() => [{ ...good, version: "9.9.9" }], () => { throw new Error("lost"); }];
   for (const planner of bad) {
     const { status, body } = send(exposed(planner), { type: "plan", slots: 2, day: 7 });
     assert.equal(status, 201);

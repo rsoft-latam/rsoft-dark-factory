@@ -37,8 +37,7 @@ export class Advisories {
     return covered;
   }
 
-  ofPackage(name: PackageKey): Advisory[] {
-    const ids = this.#idsByPackage.get(name) ?? [];
-    return ids.map((id) => this.byId.get(id)!);
+  *ofPackage(name: PackageKey): Generator<Advisory> {
+    for (const id of this.#idsByPackage.get(name) ?? []) yield this.byId.get(id)!;
   }
 }

@@ -49,7 +49,7 @@ export function send(service: Service, command: Command, key = `key-${keys++}`) 
 }
 
 export function release(service: Service, version: string, day = 0, name = "plain/libz") {
-  return send(service, { type: "release", package: name, version, day });
+  return send(service, { type: "release", package: name, version, requires: [], day });
 }
 
 export function advise(service: Service, advisoryId: string, day: number, more: object = {}) {

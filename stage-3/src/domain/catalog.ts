@@ -9,6 +9,8 @@ export class Catalog {
   readonly published: Release[] = [];
   /** The releases of each package, oldest version first. */
   readonly byPackage = new Map<PackageKey, Release[]>();
+  /** Whether any release requires another package. */
+  hasRequirements = false;
   readonly #byVersion = new Map<PackageKey, Map<string, Release>>();
 
   add(release: Release): void {
@@ -27,6 +29,7 @@ export class Catalog {
     ordered.splice(at, 0, release);
     versions.set(versionKey(ecosystem, release.version), release);
     this.published.push(release);
+    if (release.requires.length > 0) this.hasRequirements = true;
   }
 
   /** The release of this version, however the version is written. */

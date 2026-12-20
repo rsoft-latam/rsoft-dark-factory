@@ -1,10 +1,10 @@
 /**
- * Reads the state of a stage-1 service. Its document is that of this service without what came
- * with stage 2: every package is in `plain`, nothing is yanked and no deployment is frozen.
+ * Reads the state of a stage-1 service. Its document is that of a stage-2 service without what
+ * came with stage 2: every package is in `plain`, nothing is yanked and no deployment is frozen.
  */
 import { packageKey } from "../versions/index.ts";
 import type { Advisory } from "../domain/model.ts";
-import type { AnswerRow, Saved } from "./snapshot.ts";
+import type { StageTwoAnswerRow, StageTwoSaved } from "./stage-two.ts";
 
 export const STAGE_ONE_FORMAT = "exposure-state/1";
 
@@ -15,7 +15,7 @@ type StageOneAnswerRow =
   | ["plan", day: number];
 
 interface StageOneSaved
-  extends Omit<Saved, "releases" | "deployments" | "plans" | "completed"> {
+  extends Omit<StageTwoSaved, "releases" | "deployments" | "plans" | "completed"> {
   releases: [name: string, version: string, day: number][];
   deployments: [id: string, team: string, criticality: number, windows: readonly number[],
     releases: number[], lastScanDay: number | null][];
@@ -23,7 +23,7 @@ interface StageOneSaved
   completed: [caller: string, key: string, request: string, StageOneAnswerRow][];
 }
 
-export function fromStageOne(saved: StageOneSaved): Saved {
+export function fromStageOne(saved: StageOneSaved): StageTwoSaved {
   return {
     ...saved,
     releases: saved.releases.map(([name, version, day]) => [inPlain(name), version, day, false]),
@@ -42,7 +42,7 @@ function groupsOf(upgrades: [deployment: number, release: number][]) {
 }
 
 /** The answer keeps the form it had, so that a retry gets exactly the same. */
-function answerRow(row: StageOneAnswerRow): AnswerRow {
+function answerRow(row: StageOneAnswerRow): StageTwoAnswerRow {
   switch (row[0]) {
     case "json":
       return row;

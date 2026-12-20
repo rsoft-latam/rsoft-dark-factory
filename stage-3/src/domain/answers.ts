@@ -25,8 +25,9 @@ export function json(status: number, value: object): Answer {
   return { status, body: { kind: "json", value } };
 }
 
-export function releaseAnswer({ package: key, version, day }: Release): Answer {
-  return json(201, { release: { ...packageFields(key), version, day } });
+export function releaseAnswer({ package: key, version, day, requires }: Release): Answer {
+  const shownRequires = requires.map((one) => ({ package: nameOf(one.package), range: one.range }));
+  return json(201, { release: { ...packageFields(key), version, day, requires: shownRequires } });
 }
 
 export function yankAnswer({ package: key, version }: Release, day: number): Answer {
@@ -51,10 +52,14 @@ export function planAnswer(plan: Plan, form: Form = "current"): Answer {
   return { status: 201, body: { kind: "plan", plan, form } };
 }
 
-/** The deployment as it is now: later changes to it do not change the answer. */
-export function deploymentAnswer(deployment: Deployment): Answer {
-  const { packages: _, frozen: __, ...record } = deployment;
+export function recordAnswer(record: DeploymentRecord): Answer {
   return { status: 200, body: { kind: "deployment", record, form: "current" } };
+}
+
+/** A deployment's record at this moment, which later changes leave alone. */
+export function recordOf(deployment: Deployment): DeploymentRecord {
+  const { packages: _, frozen: __, ...record } = deployment;
+  return record;
 }
 
 export function refusalAnswer(refusal: Refusal): Answer {

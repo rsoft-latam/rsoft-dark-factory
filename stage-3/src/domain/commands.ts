@@ -1,9 +1,16 @@
 /** The requests that change state, once their bodies are known to be well formed. */
 import type { PackageKey, Range } from "../versions/index.ts";
 import type { Caller } from "./callers.ts";
+import type { Requirement } from "./model.ts";
 
 export type Command =
-  | { readonly type: "release"; readonly package: PackageKey; readonly version: string; readonly day: number }
+  | {
+      readonly type: "release";
+      readonly package: PackageKey;
+      readonly version: string;
+      readonly requires: readonly Requirement[];
+      readonly day: number;
+    }
   | {
       readonly type: "advisory";
       readonly advisory_id: string;

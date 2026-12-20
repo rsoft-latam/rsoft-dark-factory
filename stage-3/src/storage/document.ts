@@ -1,14 +1,21 @@
 /**
  * The document of section 13: a snapshot as a text, sealed with its digest. Another program
  * may parse the document and write it again, but not change it: the seal no longer fits then.
- * The document of a stage-1 service is sealed in the same way and read as well.
+ * The documents of stage 1 and 2 are sealed in the same way and read as well.
  */
 import { createHash } from "node:crypto";
 import { readSnapshot, writeSnapshot } from "./snapshot.ts";
-import type { State } from "./snapshot.ts";
+import type { Saved, State } from "./snapshot.ts";
 import { STAGE_ONE_FORMAT, fromStageOne } from "./stage-one.ts";
+import { STAGE_TWO_FORMAT, fromStageTwo } from "./stage-two.ts";
 
-const FORMAT = "exposure-state/2";
+const FORMAT = "exposure-state/3";
+/** How the state of each service, by the format of its document, becomes one of this service. */
+const READERS = new Map<unknown, (saved: any) => Saved>([
+  [FORMAT, (saved) => saved],
+  [STAGE_TWO_FORMAT, fromStageTwo],
+  [STAGE_ONE_FORMAT, (saved) => fromStageTwo(fromStageOne(saved))],
+]);
 const FIELDS = ["format", "seal", "state"];
 
 /** Thrown for a document this service did not write. */
@@ -27,14 +34,12 @@ export function readDocument(document: unknown): State {
     throw new ForeignDocument("the document's fields are not those of an export");
   }
   const { format, seal, state } = document as Record<string, unknown>;
-  if (format !== FORMAT && format !== STAGE_ONE_FORMAT) {
-    throw new ForeignDocument("the document's format is unknown");
-  }
-  if (typeof state !== "string" || seal !== sealOf(format, state)) {
+  const read = READERS.get(format);
+  if (!read) throw new ForeignDocument("the document's format is unknown");
+  if (typeof state !== "string" || seal !== sealOf(String(format), state)) {
     throw new ForeignDocument("the document was changed after it was exported");
   }
-  const saved = JSON.parse(state);
-  return readSnapshot(format === FORMAT ? saved : fromStageOne(saved));
+  return readSnapshot(read(JSON.parse(state)));
 }
 
 function sealOf(format: string, text: string): string {

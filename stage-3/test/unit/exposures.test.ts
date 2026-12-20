@@ -46,13 +46,13 @@ test("the summary weighs exploited and overdue exposures, overdue from the day a
   const service = published();
   advise(service, "A1", 0, { severity: 90 });
   scan(service, "d1", 0, { "plain/libz": "1.0.0" });
-  assert.equal(summarize(service.fleet).risk, 3 * 90);
+  assert.equal(summarize(service.fleet, service.fleet.day).risk, 3 * 90);
   send(service, { type: "exploited", advisory_id: "A1", day: 7 });
-  assert.deepEqual(summarize(service.fleet), {
+  assert.deepEqual(summarize(service.fleet, service.fleet.day), {
     day: 7, open_exposures: 1, overdue: 0, exploited_open: 1, risk: 3 * 90 * 10,
   });
   send(service, { type: "change", deployment_id: "d1", criticality: 5, day: 8 });
-  assert.deepEqual(summarize(service.fleet), {
+  assert.deepEqual(summarize(service.fleet, service.fleet.day), {
     day: 8, open_exposures: 1, overdue: 1, exploited_open: 1, risk: 5 * 90 * 10 * 5,
   });
   assert.deepEqual(open(service), ["d1 A1 1.0.0 0 7"]);
@@ -64,10 +64,10 @@ test("pages continue after any pair of ids, also one that is not listed", () => 
   for (const id of ["d1", "d2"]) scan(service, id, 0, { "plain/libz": "1.0.0" });
   const page = (limit: number, after: [string, string] | null) => {
     const listed = listExposures(service.fleet, {
-      deploymentIds: ["d1", "d2"], limit, ecosystem: null,
+      deploymentIds: ["d1", "d2"], limit, ecosystem: null, day: service.fleet.day,
       after: after && { deployment_id: after[0], advisory_id: after[1] },
     });
-    return [listed.exposures.map((one) => `${one.deployment_id}/${one.advisory_id}`), listed.has_more];
+    return [listed.exposures.map((one: any) => `${one.deployment_id}/${one.advisory_id}`), listed.has_more];
   };
   assert.deepEqual(page(3, null), [["d1/A-", "d1/A.", "d1/A1"], true]);
   assert.deepEqual(page(4, null), [["d1/A-", "d1/A.", "d1/A1", "d1/a"], true]);

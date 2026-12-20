@@ -63,11 +63,14 @@ export function ecosystem(value: unknown): Ecosystem {
 /** The package an object names with `package` and, outside `plain`, `ecosystem`. */
 export function packageOf(fields: Fields): PackageKey {
   const within = Object.hasOwn(fields, "ecosystem") ? ecosystem(fields["ecosystem"]) : "plain";
-  const name = fields["package"];
-  if (typeof name !== "string" || !PACKAGE_NAME.test(name)) {
+  return packageKey(within, packageName(fields["package"]));
+}
+
+export function packageName(value: unknown): string {
+  if (typeof value !== "string" || !PACKAGE_NAME.test(value)) {
     throw invalid("package must be a package name");
   }
-  return packageKey(within, name);
+  return value;
 }
 
 export function version(value: unknown, name: string, within: Ecosystem): string {

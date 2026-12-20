@@ -2,9 +2,13 @@
 import { Advisories } from "./advisories.ts";
 import { Callers } from "./callers.ts";
 import { Catalog } from "./catalog.ts";
+import { recordOf } from "./answers.ts";
 import { ExposureBook } from "./exposures.ts";
-import type { Advisory, Deployment, Installed, Plan } from "./model.ts";
+import { History } from "./history.ts";
+import type { Advisory, Deployment, DeploymentRecord, Exposure, Installed, Plan } from "./model.ts";
 import { compareText } from "./order.ts";
+import { RiskSums } from "./risk-sums.ts";
+import type { PackageKey } from "../versions/index.ts";
 
 export interface NewDeployment {
   readonly deployment_id: string;
@@ -21,6 +25,8 @@ export class Fleet {
   readonly catalog = new Catalog();
   readonly advisories = new Advisories();
   readonly exposures: ExposureBook;
+  readonly sums = new RiskSums();
+  readonly history: History;
   /** In the order they were made, which is day order. */
   readonly plans = new Map<number, Plan>();
   /** The highest day accepted so far. */
@@ -31,7 +37,8 @@ export class Fleet {
    */
   state: object = {};
 
-  constructor(teams: Iterable<string>, deployments: readonly NewDeployment[]) {
+  /** Earlier days than `firstDay` cannot be read. */
+  constructor(teams: Iterable<string>, deployments: readonly NewDeployment[], firstDay = 0) {
     this.teams = new Set(teams);
     const inOrder = [...deployments].sort((a, b) => compareText(a.deployment_id, b.deployment_id));
     this.deployments = new Map(
@@ -40,7 +47,47 @@ export class Fleet {
         { ...one, frozen: [], running: [], packages: new Map(), last_scan_day: null },
       ]),
     );
-    this.exposures = new ExposureBook([...this.deployments.keys()]);
+    this.exposures = new ExposureBook([...this.deployments.keys()], {
+      opened: (exposure) => this.#count(1, exposure),
+      closed: (exposure) => this.#count(-1, exposure),
+    });
+    this.history = new History(firstDay, this.advisories);
+  }
+
+  /** Moves on to a later day. The one that ends here can be read from now on. */
+  beginDay(day: number): void {
+    this.history.noteSums(this.day, this.sums.rows());
+    this.day = day;
+  }
+
+  /** Notes the deployment as it is now, and returns the record. */
+  noteRecord(deployment: Deployment, day: number): DeploymentRecord {
+    const record = recordOf(deployment);
+    this.history.noteDeployment(record, deployment.packages, day);
+    return record;
+  }
+
+  flagExploited(advisory: Advisory, day: number): Advisory {
+    const flagged = { ...advisory, exploited_day: day };
+    const open = [...this.deployments.values()].flatMap(
+      (deployment) => this.exposures.find(deployment, advisory) ?? [],
+    );
+    for (const exposure of open) this.#count(-1, exposure);
+    this.advisories.replace(flagged);
+    for (const exposure of open) this.#count(1, exposure);
+    return flagged;
+  }
+
+  setCriticality(deployment: Deployment, criticality: number): void {
+    const open = this.exposures.of(deployment.deployment_id);
+    for (const exposure of open) this.#count(-1, exposure);
+    deployment.criticality = criticality;
+    for (const exposure of open) this.#count(1, exposure);
+  }
+
+  #count(sign: 1 | -1, exposure: Exposure): void {
+    const { criticality } = this.deployments.get(exposure.deployment_id)!;
+    this.sums.count(sign, exposure, this.advisories.get(exposure.advisory_id)!, criticality);
   }
 
   publishAdvisory(advisory: Advisory): void {
@@ -77,13 +124,24 @@ export class Fleet {
   }
 }
 
-/** Sets what a deployment runs, without judging its exposures. */
-export function setRunning(deployment: Deployment, running: readonly Installed[], day: number | null) {
+function setRunning(deployment: Deployment, running: readonly Installed[], day: number) {
   deployment.running = [...running].sort((a, b) =>
     compareText(a.release.package, b.release.package),
   );
-  deployment.packages = new Map(
-    deployment.running.map(({ release }) => [release.package, release.version]),
-  );
+  deployment.packages = packagesOf(deployment.running);
   deployment.last_scan_day = day;
+}
+
+/** Released versions by package. */
+export function packagesOf(running: readonly Installed[]): Map<PackageKey, string> {
+  return new Map(running.map(({ release }) => [release.package, release.version]));
+}
+
+/** Puts a deployment back as a record shows it, without judging its exposures. */
+export function restoreRecord(deployment: Deployment, record: DeploymentRecord): void {
+  deployment.criticality = record.criticality;
+  deployment.windows = record.windows;
+  deployment.running = record.running;
+  deployment.packages = packagesOf(record.running);
+  deployment.last_scan_day = record.last_scan_day;
 }

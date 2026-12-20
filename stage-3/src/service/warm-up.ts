@@ -7,6 +7,7 @@ import type { Command } from "../domain/commands.ts";
 import { decide } from "../domain/decide.ts";
 import { applyEffect } from "../domain/effects.ts";
 import { Fleet } from "../domain/fleet.ts";
+import type { Requirement } from "../domain/model.ts";
 import type { Planner } from "../domain/planning.ts";
 import { Planning } from "../domain/planning.ts";
 import { ECOSYSTEMS, packageKey } from "../versions/index.ts";
@@ -48,10 +49,17 @@ function nameOf(p: number) {
   return packageKey(ECOSYSTEMS[p % ECOSYSTEMS.length]!, `package-${p}`);
 }
 
+/** Each package requires the next one of its ecosystem, but only as many as form a chain. */
+function requiresOf(p: number): Requirement[] {
+  const next = p + ECOSYSTEMS.length;
+  if (next >= PACKAGES) return [];
+  return [{ package: nameOf(next), range: { introduced: "1.0.0", fixed: null } }];
+}
+
 function publish(carryOut: (command: Command) => void): void {
   for (let p = 0; p < PACKAGES; p++) {
     for (let v = 0; v < VERSIONS; v++) {
-      carryOut({ type: "release", package: nameOf(p), version: `1.${v}.0`, day: 0 });
+      carryOut({ type: "release", package: nameOf(p), version: `1.${v}.0`, requires: requiresOf(p), day: 0 });
     }
   }
   for (let d = 0; d < DEPLOYMENTS; d++) carryOut(scan(0, d));

@@ -1,12 +1,15 @@
 /** The bodies of the requests that change state, read into commands. */
 import type { Caller } from "../domain/callers.ts";
 import type { Command } from "../domain/commands.ts";
+import type { Requirement } from "../domain/model.ts";
 import type { Setup } from "../service/service.ts";
-import { compareVersions, ecosystemOf } from "../versions/index.ts";
-import type { Ecosystem, Range } from "../versions/index.ts";
+import { compareVersions, ecosystemOf, packageKey } from "../versions/index.ts";
+import type { Ecosystem, PackageKey, Range } from "../versions/index.ts";
 import {
-  day, distinct, id, integer, invalid, list, object, packageOf, token, version,
+  day, distinct, id, integer, invalid, list, object, packageName, packageOf, token, version,
 } from "./fields.ts";
+
+const MOST_REQUIREMENTS = 10;
 
 export function readSetup(body: unknown): Setup {
   const fields = object(body, ["teams", "deployments", "feed_token", "scanner_token", "ops_token"]);
@@ -35,8 +38,25 @@ export function readSetup(body: unknown): Setup {
 }
 
 export function readRelease(body: unknown): Command {
-  const fields = object(body, ["package", "version", "day"], ["ecosystem"]);
-  return { type: "release", ...packageVersion(fields), day: day(fields) };
+  const fields = object(body, ["package", "version", "day"], ["ecosystem", "requires"]);
+  const named = packageVersion(fields);
+  const requires = "requires" in fields ? requirements(fields["requires"], named.package) : [];
+  return { type: "release", ...named, requires, day: day(fields) };
+}
+
+/** What a release requires: up to 10 other packages of its ecosystem, each once. */
+function requirements(value: unknown, requiring: PackageKey): Requirement[] {
+  const ecosystem = ecosystemOf(requiring);
+  const requires = list(value, "requires", (one) => {
+    const fields = object(one, ["package", "range"]);
+    const key = packageKey(ecosystem, packageName(fields["package"]));
+    return { package: key, range: range(fields["range"], ecosystem) };
+  });
+  if (requires.length > MOST_REQUIREMENTS) {
+    throw invalid(`requires must hold at most ${MOST_REQUIREMENTS} requirements`);
+  }
+  distinct([requiring, ...requires.map((one) => one.package)], "the packages of requires");
+  return requires;
 }
 
 export function readAdvisory(body: unknown): Command {
