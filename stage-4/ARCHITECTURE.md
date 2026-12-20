@@ -71,6 +71,12 @@ Steps 2 to 5 run without giving way to another request, so requests cannot inter
 holds everything that was decided (a plan's upgrades, for example), so a restart applies the
 same lines again and needs neither the planner nor the checks.
 
+Step 5 must not fail, and only a defect can make it fail. If it does, the request gets a 500, its
+line is taken out of the journal, and the state is read from the journal again: the request counts
+as never made. If the process ends in between, the next start drops that last line, with a message
+in the log. Nobody got an answer to it. Any other line that cannot be applied was answered, so the
+service then refuses to start and leaves the journal as it is.
+
 The journal's first line is a complete state document, the same as an export. A reset or an
 import writes a new file with only that line and renames it into place.
 

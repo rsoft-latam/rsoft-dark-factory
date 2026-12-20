@@ -16,14 +16,20 @@ export class Journal {
   readonly #path: string;
   #file: number | null = null;
   #length = 0;
+  /** Where the last line begins. */
+  #lastStart = 0;
 
   constructor(folder: string) {
     mkdirSync(folder, { recursive: true });
     this.#path = join(folder, "journal-4.ndjson");
   }
 
-  /** The complete lines, oldest first; none for a new journal. Later lines go after them. */
-  *open(): Generator<string> {
+  /**
+   * The complete lines, oldest first; none for a new journal. Later lines go after them. The
+   * journal can be opened again to read what it holds now.
+   */
+  *open(): Generator<{ text: string; isFirst: boolean; isLast: boolean }> {
+    this.close();
     if (!existsSync(this.#path)) return;
     const content = readFileSync(this.#path);
     this.#length = content.lastIndexOf(NEWLINE) + 1;
@@ -31,7 +37,9 @@ export class Journal {
     ftruncateSync(this.#file, this.#length);
     for (let start = 0; start < this.#length; ) {
       const end = content.indexOf(NEWLINE, start);
-      yield content.toString("utf8", start, end);
+      this.#lastStart = start;
+      const isLast = end + 1 === this.#length;
+      yield { text: content.toString("utf8", start, end), isFirst: start === 0, isLast };
       start = end + 1;
     }
   }
@@ -46,7 +54,16 @@ export class Journal {
       ftruncateSync(this.#file, this.#length);
       throw error;
     }
+    this.#lastStart = this.#length;
     this.#length += line.length;
+  }
+
+  /** Takes the last entry out again, for a request that could not be carried out. */
+  dropLast(): void {
+    if (this.#file === null || this.#lastStart === 0) throw new Error("there is no entry to drop");
+    ftruncateSync(this.#file, this.#lastStart);
+    this.#length = this.#lastStart;
+    this.#lastStart = 0;
   }
 
   /** Starts over from a state document. Either all of it happens or nothing. */
@@ -65,6 +82,7 @@ export class Journal {
     if (this.#file !== null) closeSync(this.#file);
     this.#file = file;
     this.#length = line.length;
+    this.#lastStart = 0;
   }
 
   close(): void {

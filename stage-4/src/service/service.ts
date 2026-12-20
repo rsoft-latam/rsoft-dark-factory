@@ -47,35 +47,40 @@ export class Service {
   readonly #planning: Planning;
   /** Results that stay right until the state changes: see `untilChange`. */
   readonly #results = new Map<string, unknown>();
-  #state: State = { fleet: new Fleet([], []), ledger: new Ledger() };
+  /** Null after a failure, until the journal has been read again. */
+  #state: State | null = null;
 
   /** Takes up the state the journal holds. */
   constructor(journal: Journal, planning: Planning) {
     this.#journal = journal;
     this.#planning = planning;
-    let isNew = true;
-    for (const line of journal.open()) {
-      if (isNew) this.#state = readDocument(JSON.parse(line));
-      else this.#complete(JSON.parse(line) as Entry);
-      isNew = false;
-    }
-    if (isNew) journal.replace(writeDocument(this.#state));
     // Most of the document never changes again: written now, it is ready for the first export.
     this.export();
   }
 
   get fleet(): Fleet {
-    return this.#state.fleet;
+    return this.#current.fleet;
+  }
+
+  get #current(): State {
+    this.#state ??= this.#readJournal();
+    return this.#state;
   }
 
   /** Carries out a request that changes state, or repeats the answer it already got. */
   submit({ caller, key, request, command }: Submission): Answer {
     const name = callerName(caller);
-    const repeated = this.#state.ledger.answerTo(name, key, request);
+    const repeated = this.#current.ledger.answerTo(name, key, request);
     if (repeated) return repeated;
     const entry: Entry = { caller: name, key, request, ...this.#decide(command) };
     this.#journal.append(entry);
-    return this.#complete(entry);
+    this.#results.clear();
+    try {
+      return complete(this.#current, entry);
+    } catch (error) {
+      this.#undo();
+      throw error;
+    }
   }
 
   reset(setup: Setup): void {
@@ -93,7 +98,7 @@ export class Service {
 
   /** The state as a document, in UTF-8. */
   export(): Buffer {
-    return this.untilChange("export", () => Buffer.from(writeDocument(this.#state)));
+    return this.untilChange("export", () => Buffer.from(writeDocument(this.#current)));
   }
 
   /** To be called when no request is waiting. */
@@ -125,12 +130,40 @@ export class Service {
     }
   }
 
-  #complete(entry: Entry): Answer {
-    this.#results.clear();
-    const { caller, key, request } = entry;
-    const answer = "effect" in entry ? applyEffect(this.fleet, entry.effect) : entry.refused;
-    this.#state.ledger.add({ caller, key, request, answer });
-    return answer;
+  /**
+   * Goes back to before a request that failed half way, which only a defect can cause. The request
+   * counts as never made. Should this fail as well, the next request reads the journal again.
+   */
+  #undo(): void {
+    this.#state = null;
+    this.#journal.dropLast();
+    this.#state = this.#readJournal();
+  }
+
+  /** The state after every entry, or that of an empty service for a new journal. */
+  #readJournal(): State {
+    let state: State | null = null;
+    for (const { text, isFirst, isLast } of this.#journal.open()) {
+      const line = JSON.parse(text);
+      if (isFirst) {
+        state = readDocument(line);
+        continue;
+      }
+      try {
+        complete(state!, line as Entry);
+      } catch (error) {
+        // Answers are sent after the entry was carried out, so nobody got one to a last entry that
+        // fails. Any other one was answered: to go on without it would break a promise.
+        if (!isLast) throw error;
+        console.error("the last request of the journal cannot be carried out and is dropped:", error);
+        this.#journal.dropLast();
+        return this.#readJournal();
+      }
+    }
+    if (state) return state;
+    state = { fleet: new Fleet([], []), ledger: new Ledger() };
+    this.#journal.replace(writeDocument(state));
+    return state;
   }
 
   #replace(state: State): void {
@@ -140,4 +173,12 @@ export class Service {
     this.#state = state;
     this.untilChange("export", () => Buffer.from(document));
   }
+}
+
+/** Carries out an entry. If this throws, the state can be anything between before and after. */
+function complete({ fleet, ledger }: State, entry: Entry): Answer {
+  const { caller, key, request } = entry;
+  const answer = "effect" in entry ? applyEffect(fleet, entry.effect) : entry.refused;
+  ledger.add({ caller, key, request, answer });
+  return answer;
 }

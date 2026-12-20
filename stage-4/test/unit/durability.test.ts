@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { appendFileSync, readFileSync, truncateSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { Fleet } from "../../src/domain/fleet.ts";
 import { Refusal } from "../../src/domain/refusal.ts";
 import type { Service } from "../../src/service/service.ts";
 import { advise, freshService, release, scan, send, startService, temporaryFolder } from "./support.ts";
@@ -89,4 +90,56 @@ test("an answer is repeated as it was, whatever happened since", () => {
   assert.equal(refused.body.error.code, "stale_time");
   assert.deepEqual(send(service, early, "late"), refused);
   assert.equal(service.fleet.day, 3);
+});
+
+test("a request that fails half way changes nothing, and its key can be used again", (t) => {
+  const folder = temporaryFolder();
+  const service = lived(folder);
+  const before = service.export().toString();
+  const flag = { type: "withdrawal", advisory_id: "A1", day: 20 } as const;
+  const broken = t.mock.method(Fleet.prototype, "withdrawAdvisory", function (this: Fleet) {
+    this.advisories.flag("A1", 0, 0);
+    throw new Error("made to fail");
+  });
+  assert.throws(() => send(service, flag, "again"), /made to fail/);
+  assert.equal(service.fleet.day, 7);
+  assert.equal(service.export().toString(), before);
+  assert.equal(startService(folder).export().toString(), before);
+  assert.equal(broken.mock.callCount(), 1);
+
+  broken.mock.restore();
+  assert.equal(send(service, flag, "again").status, 200);
+  assert.equal(service.fleet.day, 20);
+  assert.equal(startService(folder).export().toString(), service.export().toString());
+});
+
+/** An entry that moves the day on and then fails. */
+function failing(key: string): string {
+  const effect = { type: "withdrawal", advisory_id: "nobody", day: 20 };
+  return `${JSON.stringify({ caller: "ops", key, request: "r", effect })}\n`;
+}
+
+test("a last entry that cannot be carried out is dropped at the start, with a line in the log", (t) => {
+  const log = t.mock.method(console, "error", () => {});
+  const folder = temporaryFolder();
+  const before = lived(folder).export().toString();
+  appendFileSync(join(folder, "journal-4.ndjson"), failing("last"));
+  const second = startService(folder);
+  assert.equal(second.export().toString(), before);
+  assert.equal(log.mock.callCount(), 1);
+  release(second, "2.0.0", 9);
+  assert.equal(startService(folder).export().toString(), second.export().toString());
+  assert.equal(log.mock.callCount(), 1);
+});
+
+test("the service does not start without an entry that was answered, and keeps its journal", (t) => {
+  const log = t.mock.method(console, "error", () => {});
+  const folder = temporaryFolder();
+  const file = join(folder, "journal-4.ndjson");
+  lived(folder);
+  appendFileSync(file, failing("first") + failing("last"));
+  const before = readFileSync(file, "utf8");
+  assert.throws(() => startService(folder), TypeError);
+  assert.equal(readFileSync(file, "utf8"), before);
+  assert.equal(log.mock.callCount(), 0);
 });
