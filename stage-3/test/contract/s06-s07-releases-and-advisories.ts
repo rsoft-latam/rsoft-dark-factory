@@ -9,7 +9,7 @@ export default function (): void {
 
   test('a release is accepted once', async () => {
     const body = { package: 'libz', version: '1.2.0', day: 0 };
-    assert.deepEqual(ok(await post('/releases', body, feed), 201).json, { release: { ecosystem: 'plain', ...body } });
+    assert.deepEqual(ok(await post('/releases', body, feed), 201).json, { release: { ecosystem: 'plain', ...body, requires: [] } });
     refused(await post('/releases', body, feed), 409, 'already_released');
     refused(await post('/releases', { ...body, day: 3 }, feed), 409, 'already_released');
     await release('libz', '1.1.0', 1); // an older version may come later

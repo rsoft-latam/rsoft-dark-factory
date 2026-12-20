@@ -1,17 +1,27 @@
 // A second, deliberately naive implementation of the rules of §1, §9, §10 and §11, with the
-// ecosystems, slots, yanks and freezes of stage 2. It recomputes everything on each step, so
+// ecosystems, slots, yanks and freezes of stage 2 and the requirements of stage 3. It recomputes everything on each step, so
 // that it cannot share a mistake with the service.
-import { compare, type Ecosystem } from './versions.ts';
+import { compare as compareTexts, type Ecosystem } from './versions.ts';
 
 export interface Range { introduced: string | null; fixed: string | null }
 /** "heron/libz" */
 export type Key = string;
 export interface Advisory { advisory_id: string; key: Key; ranges: Range[]; severity: number; exploited_day: number | null }
-export interface Release { version: string; yanked: boolean }
+export interface Requirement { key: Key; range: Range }
+export interface Release { version: string; yanked: boolean; requires?: Requirement[] }
 export interface Freeze { from: number; until: number }
-export interface Deployment { deployment_id: string; criticality: number; windows: number[]; runs: Map<Key, string>; freezes: Freeze[] }
+export interface Deployment { deployment_id: string; criticality: number; windows: number[]; runs: Map<Key, string>; freezes: Freeze[]; last_scan_day?: number | null }
 export interface Upgrade { deployment_id: string; ecosystem: string; package: string; version: string }
 interface Open { opened_day: number; fix_by: number }
+
+const compared = new Map<string, number>();
+/** The order of two versions; worked out once for each pair. */
+function compare(ecosystem: Ecosystem, a: string, b: string): number {
+  const pair = `${ecosystem} ${a} ${b}`;
+  let order = compared.get(pair);
+  if (order === undefined) compared.set(pair, (order = compareTexts(ecosystem, a, b)));
+  return order;
+}
 
 export const ecosystemOf = (key: Key): Ecosystem => key.split('/')[0] as Ecosystem;
 export const split = (key: Key): { ecosystem: string; package: string } => ({ ecosystem: key.split('/')[0], package: key.split('/')[1] });
@@ -19,6 +29,24 @@ export const split = (key: Key): { ecosystem: string; package: string } => ({ ec
 export const inside = (ecosystem: Ecosystem, version: string, ranges: Range[]): boolean =>
   ranges.some((r) => (r.introduced === null || compare(ecosystem, version, r.introduced) >= 0)
     && (r.fixed === null || compare(ecosystem, version, r.fixed) < 0));
+
+/** The release a deployment runs, however the scan wrote its version. */
+export function releaseOf(releases: Map<Key, Release[]>, key: Key, version: string): Release {
+  return (releases.get(key) as Release[]).find((r) => compare(ecosystemOf(key), r.version, version) === 0) as Release;
+}
+
+/** The top-level packages that bring in `key`: found by walking down from each of them. */
+export function via(releases: Map<Key, Release[]>, runs: Map<Key, string>, key: Key): string[] {
+  const needs = (from: Key): Key[] =>
+    (releaseOf(releases, from, runs.get(from) as string).requires ?? []).map((q) => q.key).filter((to) => runs.has(to));
+  const needed = new Set([...runs.keys()].flatMap(needs));
+  return [...runs.keys()].filter((top) => {
+    if (needed.has(top)) return false;
+    const seen = new Set([top]);
+    for (const at of seen) for (const next of needs(at)) seen.add(next);
+    return seen.has(key);
+  }).map((top) => top.split('/')[1]).sort();
+}
 
 const daysToFix = (severity: number): number => (severity >= 90 ? 7 : severity >= 70 ? 30 : severity >= 40 ? 90 : 180);
 
@@ -60,6 +88,7 @@ export class Model {
         if (!open || (ecosystem !== undefined && ecosystemOf(a.key) !== ecosystem)) continue;
         found.push({
           deployment_id: d.deployment_id, advisory_id: a.advisory_id, ...split(a.key), version: d.runs.get(a.key),
+          via: via(this.releases, d.runs, a.key),
           ...open, exploited: a.exploited_day !== null, overdue: this.day > open.fix_by,
         });
       }
@@ -78,6 +107,19 @@ export class Model {
       day: this.day, open_exposures: list.length, overdue: list.filter((e) => e.overdue).length,
       exploited_open: list.filter((e) => e.exploited).length, risk,
     };
+  }
+
+  deployment(id: string) {
+    const d = this.deployments.find((x) => x.deployment_id === id) as Deployment;
+    return {
+      criticality: d.criticality, windows: d.windows, last_scan_day: d.last_scan_day ?? null,
+      packages: [...d.runs].sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, version]) => ({ ...split(key), version })),
+    };
+  }
+
+  /** This account as it is now, to be looked at later as the end of `day`. */
+  copy(): Model {
+    return Object.assign(new Model([]), structuredClone({ ...this }));
   }
 
   faults(day: number, slots: number, upgrades: Upgrade[]): string[] {
@@ -117,23 +159,92 @@ export function planFaults(fleet: Fleet, day: number, slots: number, upgrades: U
     if (taken.has(pair)) faults.push(`${about}: twice`);
     taken.add(pair);
   }
+  for (const d of deployments.values()) {
+    const moved = new Map(upgrades.filter((u) => u.deployment_id === d.deployment_id).map((u) => [`${u.ecosystem}/${u.package}`, u.version]));
+    if (moved.size === 0 || [...moved.keys()].some((key) => !d.runs.has(key))) continue;
+    const broken = brokenRequirement(fleet.releases, d.runs, moved);
+    if (broken !== null) faults.push(`${d.deployment_id}: ${broken}`);
+  }
   if (cost >= slots) return faults;
   const byKey = new Map<Key, Advisory[]>();
   for (const a of fleet.advisories) byKey.set(a.key, [...(byKey.get(a.key) ?? []), a]);
-  const closable = new Map<string, string | null>();           // package and running version -> why
-  for (const d of deployments.values()) {
-    if (reachable(d) !== null) continue;
-    for (const [key, runs] of d.runs) {
-      if (taken.has(`${d.deployment_id} ${key}`)) continue;
-      let why = closable.get(`${key} ${runs}`);
-      if (why === undefined) {
-        const e = ecosystemOf(key);
-        const newer = (fleet.releases.get(key) ?? []).filter((r) => !r.yanked && compare(e, runs, r.version) < 0);
-        const found = byKey.get(key)?.find((a) => inside(e, runs, a.ranges) && newer.some((r) => !inside(e, r.version, a.ranges)));
-        closable.set(`${key} ${runs}`, (why = found ? found.advisory_id : null));
-      }
-      if (why !== null) faults.push(`${cost} of ${slots} slots taken while ${d.deployment_id} ${key} ${runs} has a fix for ${why}`);
+  const links = new Map<Key, Set<Key>>();      // packages that some release connects by a requirement
+  for (const [key, all] of fleet.releases) {
+    for (const q of all.flatMap((r) => r.requires ?? [])) {
+      links.set(key, (links.get(key) ?? new Set()).add(q.key));
+      links.set(q.key, (links.get(q.key) ?? new Set()).add(key));
     }
   }
+  const groups = new Set(upgrades.map((u) => `${u.ecosystem}/${u.package} ${u.version}`));
+  for (const d of deployments.values()) {
+    if (reachable(d) !== null) continue;
+    const moved = new Map(upgrades.filter((u) => u.deployment_id === d.deployment_id).map((u) => [`${u.ecosystem}/${u.package}`, u.version]));
+    const found = closingSet(fleet.releases, links, byKey, d, moved, groups, slots - cost);
+    if (found !== null) faults.push(`${cost} of ${slots} slots taken while ${d.deployment_id} could have ${found}`);
+  }
   return faults;
+}
+
+/** The first requirement of or on an upgraded package that does not hold after the upgrades. */
+export function brokenRequirement(releases: Map<Key, Release[]>, runs: Map<Key, string>, moved: Map<Key, string>): string | null {
+  const after = new Map([...runs, ...moved]);
+  for (const [key, version] of after) {
+    for (const q of releaseOf(releases, key, version).requires ?? []) {
+      if (!moved.has(key) && !moved.has(q.key)) continue;
+      const there = after.get(q.key);
+      if (there === undefined || !inside(ecosystemOf(q.key), there, [q.range])) {
+        return `${key} ${version} requires ${q.key} from ${q.range.introduced} to ${q.range.fixed}, and it would run ${there}`;
+      }
+    }
+  }
+  return null;
+}
+
+/** How many combinations the search below may try for one deployment and group of packages. */
+export const search = { most: 20_000, skipped: 0 };
+
+/**
+ * Rule 4: upgrades of one deployment that could be added and would close an open exposure, or
+ * null. It tries every combination of every version. Packages that no requirement connects can
+ * be looked at apart from each other: what closes an exposure in one group needs none of the rest.
+ */
+function closingSet(
+  releases: Map<Key, Release[]>, links: Map<Key, Set<Key>>, advisories: Map<Key, Advisory[]>, d: Deployment, moved: Map<Key, string>, groups: Set<string>, free: number,
+): string | null {
+  const choices = new Map<Key, string[]>();
+  for (const [key, runs] of d.runs) {
+    if (moved.has(key)) continue;
+    choices.set(key, (releases.get(key) ?? []).filter((r) => !r.yanked && compare(ecosystemOf(key), runs, r.version) < 0).map((r) => r.version));
+  }
+  const closes = (key: Key, version: string): boolean => (advisories.get(key) ?? []).some((a) =>
+    inside(ecosystemOf(key), d.runs.get(key) as string, a.ranges) && !inside(ecosystemOf(key), version, a.ranges));
+  const left = new Set(choices.keys());
+  for (const first of choices.keys()) {
+    if (!left.has(first)) continue;
+    const group = new Set([first]);
+    for (const at of group) for (const other of links.get(at) ?? []) if (d.runs.has(other)) group.add(other);
+    const keys = [...group].filter((key) => choices.has(key));
+    for (const key of group) left.delete(key);
+    if (!keys.some((key) => (choices.get(key) as string[]).some((v) => closes(key, v)))) continue;
+    if (keys.reduce((n, key) => n * (1 + (choices.get(key) as string[]).length), 1) > search.most) { search.skipped++; continue; }
+    const tryFrom = (index: number, added: Map<Key, string>, cost: number): Map<Key, string> | null => {
+      if (cost > free) return null;
+      if (index === keys.length) {
+        if (![...added].some(([key, v]) => closes(key, v))) return null;
+        return brokenRequirement(releases, d.runs, new Map([...moved, ...added])) === null ? added : null;
+      }
+      const key = keys[index];
+      const without = tryFrom(index + 1, added, cost);
+      if (without !== null) return without;
+      for (const v of choices.get(key) as string[]) {
+        const shared = ecosystemOf(key) !== 'plain' && groups.has(`${key} ${v}`);
+        const found = tryFrom(index + 1, new Map([...added, [key, v]]), cost + (shared ? 0 : 1));
+        if (found !== null) return found;
+      }
+      return null;
+    };
+    const found = tryFrom(0, new Map(), 0);
+    if (found !== null) return [...found].map(([key, v]) => `${key} to ${v}`).join(' and ');
+  }
+  return null;
 }

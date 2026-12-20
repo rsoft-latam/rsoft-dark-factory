@@ -19,7 +19,7 @@ export default function (): void {
   beforeEach(() => reset());
 
   test('the same name in two ecosystems is two packages', async () => {
-    assert.deepEqual(ok(await release('heron', 'libz', '2.0'), 201).json, { release: { ecosystem: 'heron', package: 'libz', version: '2.0', day: 0 } });
+    assert.deepEqual(ok(await release('heron', 'libz', '2.0'), 201).json, { release: { ecosystem: 'heron', package: 'libz', version: '2.0', day: 0, requires: [] } });
     ok(await release('crane', 'libz', '2.0'), 201);
     ok(await release(undefined, 'libz', '2.0.0'), 201);
     refused(await release('plain', 'libz', '2.0.0'), 409, 'already_released');

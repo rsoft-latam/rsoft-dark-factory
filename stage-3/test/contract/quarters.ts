@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TOKENS, exploit, get, ok, post, reset, type DeploymentSeed } from './client.ts';
-import { Model, ecosystemOf, split, type Key, type Range, type Upgrade } from './model.ts';
+import { Model, ecosystemOf, search, split, type Key, type Range, type Requirement, type Upgrade } from './model.ts';
 import { random } from './random.ts';
 import { ECOSYSTEMS, compare, rewritten, someVersion } from './versions.ts';
 
@@ -18,25 +18,39 @@ async function quarter(seed: number, days: number): Promise<void> {
   await reset({ deployments: seeds });
   const model = new Model(seeds.map((s) => ({ ...s, runs: new Map<Key, string>(), freezes: [] })));
   // The same names in several ecosystems: each is a package of its own.
-  const keys: Key[] = ECOSYSTEMS.flatMap((e) => [`${e}/libz`, `${e}/liby`]);
+  const keys: Key[] = ECOSYSTEMS.flatMap((e) => [`${e}/app`, `${e}/libz`, `${e}/liby`]);
   const asked = (key: Key): object => (ecosystemOf(key) === 'plain' && below(2) === 0 ? { package: split(key).package } : split(key));
   const version = (key: Key): string => someVersion(ecosystemOf(key), below);
   const released = (key: Key) => model.releases.get(key) ?? [];
   const spelled = (key: Key, v: string): string => (below(3) === 0 ? rewritten(ecosystemOf(key), v, below) : v);
 
+  const someRange = (key: Key): Range => {
+    const e = ecosystemOf(key);
+    const at = (): string => (released(key).length > 0 && below(2) === 0 ? pick(released(key)).version : version(key));
+    const [a, b] = [at(), at()];
+    const order = compare(e, a, b);
+    const range = order === 0 ? { introduced: a, fixed: null } : order < 0 ? { introduced: a, fixed: b } : { introduced: b, fixed: a };
+    return below(3) === 0 ? { ...range, introduced: null } : below(3) === 0 ? { ...range, fixed: null } : range;
+  };
   const releaseOne = async (key: Key, day: number): Promise<void> => {
     const next = version(key);
+    // Mostly an app requires libraries; now and then a library requires something back.
+    const others = keys.filter((k) => k !== key && ecosystemOf(k) === ecosystemOf(key));
+    const requires: Requirement[] = others.filter(() => below(10) < (key.endsWith('/app') ? 6 : 1)).map((k) => ({ key: k, range: someRange(k) }));
+    const asRequired = requires.map((q) => ({ package: split(q.key).package, range: q.range }));
     const known = released(key).some((r) => compare(ecosystemOf(key), r.version, next) === 0);
-    const reply = await post('/releases', { ...asked(key), version: next, day }, { token: TOKENS.feed });
+    const reply = await post('/releases', { ...asked(key), version: next, day, ...(requires.length > 0 || below(2) === 0 ? { requires: asRequired } : {}) }, { token: TOKENS.feed });
     assert.equal(reply.status, known ? 409 : 201, `${key} ${next}: ${reply.text}`);
     if (known) return;
-    model.releases.set(key, [...released(key), { version: next, yanked: false }]);
+    assert.deepEqual(reply.json, { release: { ...split(key), version: next, day, requires: asRequired } });
+    model.releases.set(key, [...released(key), { version: next, yanked: false, requires }]);
     model.settle(day);
   };
   const scanOne = async (index: number, day: number): Promise<void> => {
     const d = model.deployments[index];
     const packages = [...d.runs].map(([key, v]) => ({ ...asked(key), version: v }));
     ok(await post(`/deployments/${d.deployment_id}/scans`, { day, packages }, { token: TOKENS.scanner }), 200);
+    d.last_scan_day = day;
     model.settle(day);
   };
   const compareAll = async (about: string): Promise<void> => {
@@ -46,13 +60,30 @@ async function quarter(seed: number, days: number): Promise<void> {
     assert.deepEqual((await get(`/exposures?limit=500&ecosystem=${e}`)).json.exposures, model.list(e), `${about}, ${e}`);
   };
 
-  for (const key of keys) for (let i = 0; i < 6; i++) await releaseOne(key, 0);
+  /** The end of each day on which something happened, kept to be compared with `as_of`. */
+  const ends: Model[] = [];
+  const past = async (day: number, about: string): Promise<void> => {
+    const then = (ends.findLast((m) => m.day <= day) as Model).copy();
+    then.day = day;
+    const when = `${about}, as of day ${day}`;
+    assert.deepEqual((await get(`/summary?as_of=${day}`)).json, then.summary(), when);
+    assert.deepEqual((await get(`/exposures?limit=500&as_of=${day}`)).json.exposures, then.list(), when);
+    const e = pick(ECOSYSTEMS);
+    assert.deepEqual((await get(`/exposures?limit=500&ecosystem=${e}&as_of=${day}`)).json.exposures, then.list(e), `${when}, ${e}`);
+    const id = pick(then.deployments).deployment_id;
+    const { deployment } = (await get(`/deployments/${id}?as_of=${day}`)).json;
+    assert.deepEqual({ ...then.deployment(id), deployment_id: id, team_id: deployment.team_id }, deployment, `${when}, ${id}`);
+  };
+
+  for (const key of keys) for (let i = 0; i < (key.endsWith('/app') ? 4 : 5); i++) await releaseOne(key, 0);
   for (const [i, d] of model.deployments.entries()) {
     for (const key of keys) if (below(3) > 0) d.runs.set(key, spelled(key, pick(released(key)).version));
     await scanOne(i, 0);
   }
 
-  for (let day = 0; day < days; day++) {
+  // Some days pass without a request: they have a past too.
+  const played = Array.from({ length: days }, (_, day) => day).filter((day) => day === 0 || below(8) > 0);
+  for (const day of played) {
     const about = `seed ${seed}, day ${day}`;
     if (below(2) === 0) await releaseOne(pick(keys), day);
     if (below(2) === 0) {
@@ -125,11 +156,18 @@ async function quarter(seed: number, days: number): Promise<void> {
     }
     for (const index of touched) await scanOne(index, day);
     if (touched.size > 0) await compareAll(`${about}, after the scans`);
+    ends.push(model.copy());
+    await past(below(day + 1), about);
+    await past(day, about);
   }
+  const last = model.day;
+  for (let day = 0; day <= last; day++) await past(day, `seed ${seed}, at the end`);
+  assert.equal((await get(`/summary?as_of=${last + 1}`)).status, 422);
+  assert.equal(search.skipped, 0, 'combinations were skipped');
 }
 
 export default function (): void {
   for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
-    test(`seed ${seed}: exposures, summary and every plan agree with the model`, () => quarter(seed, 60));
+    test(`seed ${seed}: exposures, summary and every plan and every past day agree with the model`, () => quarter(seed, 60));
   }
 }

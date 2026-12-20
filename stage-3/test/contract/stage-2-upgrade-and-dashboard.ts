@@ -18,7 +18,7 @@ export default function (): void {
   test('a document of the stage-1 service goes on here', async () => {
     ok(await load(before.document), 204);
     assert.deepEqual(await summary(), before.shown.summary);
-    assert.deepEqual((await get('/exposures')).json.exposures, before.shown.exposures.map(plain));
+    assert.deepEqual((await get('/exposures')).json.exposures, before.shown.exposures.map((e) => ({ ...plain(e), via: [(e as { package: string }).package] })));
     assert.deepEqual((await get('/exposures?ecosystem=heron')).json.exposures, []);
     for (const [i, id] of ['d1', 'd2', 'd3'].entries()) {
       const { deployment } = ok(await get(`/deployments/${id}`), 200).json;

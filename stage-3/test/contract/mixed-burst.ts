@@ -73,6 +73,18 @@ export class Burst {
     };
   }
 
+  /** Every second package of an ecosystem requires the one before it, at versions near its own. */
+  #release(key: Key, minor: number): Release {
+    const index = this.keys.indexOf(key);
+    const below = index >= 4 && index % 8 >= 4 ? this.keys[index - 4] : null;
+    const range = { introduced: minor < 3 ? null : `1.${minor - 3}.0`, fixed: minor % 3 === 0 ? null : `1.${minor + 3}.0` };
+    return { version: `1.${minor}.0`, yanked: false, requires: below === null ? [] : [{ key: below, range }] };
+  }
+
+  #releaseBody(day: number, key: Key, { version, requires }: Release): Record<string, unknown> {
+    return { ...split(key), version, day, requires: (requires ?? []).map((q) => ({ package: split(q.key).package, range: q.range })) };
+  }
+
   /** The same ids as in every other burst, with another fleet behind them. */
   async reset(): Promise<void> {
     this.day = 0;
@@ -86,11 +98,11 @@ export class Burst {
     this.next = { advisory: 0, minor: this.size.releases };
     this.fleet = {
       deployments: new Map(deployments.map((d) => [d.deployment_id, { ...d, runs: new Map(), freezes: [] }])),
-      releases: new Map(this.keys.map((key) => [key, Array.from({ length: this.size.releases }, (_, i) => ({ version: `1.${i}.0`, yanked: false }))])),
+      releases: new Map(this.keys.map((key) => [key, Array.from({ length: this.size.releases }, (_, i) => this.#release(key, i))])),
       advisories: new Map(this.keys.map((key) => [key, []])),
     };
     const key = (): string => `${this.#tag}-setup-${this.below(2 ** 30)}-${this.below(2 ** 30)}`;
-    await together([...this.fleet.releases].flatMap(([key, all]) => all.map(({ version }) => ({ ...split(key), version, day: 0 }))), 16,
+    await together([...this.fleet.releases].flatMap(([key, all]) => all.map((one) => this.#releaseBody(0, key, one))), 16,
       async (body) => void ok(await post('/releases', body, { token: TOKENS.feed, key: key() }), 201));
     await together(Array.from({ length: this.size.advisories }, () => this.#advisory()), 16, async (advisory) => {
       ok(await post('/advisories', this.#advisoryBody(0, advisory), { token: TOKENS.feed, key: key() }), 201);
@@ -155,10 +167,10 @@ export class Burst {
         apply: (fleet) => { (fleet.releases.get(key)?.find((r) => r.version === version) as Release).yanked = true; },
       };
     }
-    const version = `1.${this.next.minor++}.0`;
+    const release = this.#release(key, this.next.minor++);
     return {
-      path: '/releases', token: TOKENS.feed, body: { ...split(key), version, day },
-      apply: (fleet) => { fleet.releases.get(key)?.push({ version, yanked: false }); },
+      path: '/releases', token: TOKENS.feed, body: this.#releaseBody(day, key, release),
+      apply: (fleet) => { fleet.releases.get(key)?.push(release); },
     };
   }
 
