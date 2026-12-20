@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
+import { Model } from './model.ts';
 import {
   TOKENS, advise, change, exploit, exposures, get, invalid, moveTo, ok, plan, post, refused, release, reset, scan, summary,
 } from './client.ts';
@@ -52,6 +53,45 @@ export default function (): void {
     const replies = await Promise.all(Array.from({ length: 20 }, () => post('/plans', { day: 9, slots: 3 }, ops)));
     assert.deepEqual(replies.map((r) => r.status).sort(), [201, ...Array(19).fill(409)]);
     for (const reply of replies) if (reply.status === 409) refused(reply, 409, 'already_planned');
+  });
+
+  test('50 plans in flight for 50 days each keep the rules', async () => {
+    const packages = ['p0', 'p1', 'p2', 'p3', 'p4'];
+    const versions = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '2.0.0'];
+    const seeds = Array.from({ length: 20 }, (_, i) => ({
+      deployment_id: `d${i}`, team_id: 't1', criticality: 1 + (i % 5), windows: i % 4 === 0 ? [0, 1, 2, 3, 4, 5, 6] : [i % 7, (i + 3) % 7],
+    }));
+    await reset({ deployments: seeds });
+    const model = new Model(seeds.map((d) => ({ ...d, runs: new Map<string, string>() })));
+    for (const name of packages) for (const version of versions) await release(name, version);
+    for (const name of packages) model.releases.set(name, versions);
+    for (let i = 0; i < 25; i++) {
+      // fixed by one of the releases, or (every fifth) by none yet
+      const advisory = {
+        advisory_id: `A${i}`, package: packages[i % 5], severity: (i * 37) % 101,
+        ranges: [{ introduced: null, fixed: i % 5 === 4 ? null : versions[1 + (i % 4)] }],
+      };
+      await advise(advisory.advisory_id, advisory);
+      model.advisories.push({ ...advisory, exploited_day: null });
+    }
+    for (const [i, d] of model.deployments.entries()) {
+      for (const [j, name] of packages.entries()) d.runs.set(name, versions[(i + j) % 3]);
+      await scan(d.deployment_id, 0, Object.fromEntries(d.runs));
+    }
+    model.settle(0);
+    const days = Array.from({ length: 50 }, (_, i) => i);
+    const asked = await Promise.all(days.map((day) => post('/plans', { day, slots: day % 13 }, ops)));
+    let planned = 0;
+    for (const [day, reply] of asked.entries()) {
+      if (reply.status === 409) { // a later day was answered first
+        refused(reply, 409, 'stale_time');
+        continue;
+      }
+      planned++;
+      assert.deepEqual(model.faults(day, day % 13, ok(reply, 201).json.plan.upgrades), [], `day ${day}`);
+    }
+    assert.ok(planned > 0);
+    assert.equal(asked[49].status, 201); // nothing can make the last day stale
   });
 
   test('only inside the windows, only newer released versions, only what runs', async () => {
