@@ -49,8 +49,11 @@ async function readFleet(token, { opening = false, choosing = false } = {}) {
   readingToken = token;
   const ecosystem = ecosystemField.value;
   const signal = AbortSignal.any([mine.signal, AbortSignal.timeout(PATIENCE_MS)]);
-  if (opening) close();
-  else if (shown && shown.ecosystem !== ecosystem) showRows([], 0); // never rows of another choice
+  if (opening) {
+    close();
+    byId("welcome").hidden = true;
+  }
+  if (shown && shown.ecosystem !== ecosystem) showRows([], 0); // never rows of another choice
   showBusy(true);
   try {
     const query = new URLSearchParams({ limit: String(ROWS) });
@@ -140,6 +143,7 @@ function showMessage(id, text) {
 
 function showBusy(busy) {
   document.body.setAttribute("aria-busy", String(busy));
+  byId("loading").hidden = !busy || shown !== null;
   const when = shown && `Read at ${shown.at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}.`;
   byId("progress").textContent = busy ? "Reading the fleet…" : (when ?? "");
 }
@@ -147,7 +151,6 @@ function showBusy(busy) {
 function showRefused(why, token) {
   const wasOpen = openToken !== null;
   close();
-  byId("welcome").hidden = true;
   let text = "This is not the ops token. The service does not know it: check that all of it was copied.";
   if (token.trim() === "") text = "Enter the ops token to open the fleet.";
   else if (why === "other") text = "This is not the ops token. It belongs to a team, the feed or the scanner, and the dashboard opens with the ops token only.";
@@ -172,7 +175,6 @@ function showFleet(summary, page, ecosystem) {
   shown = { ecosystem, at: new Date() };
   showMessage("token-error", "");
   showMessage("unreachable", "");
-  byId("welcome").hidden = true;
 
   byTestId("summary-day").textContent = String(summary.day);
   byTestId("summary-open-exposures").textContent = String(summary.open_exposures);
