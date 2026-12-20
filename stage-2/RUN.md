@@ -40,8 +40,8 @@ The reset answers `204`. It replaces all state, so never send it to a service wh
 ## The dashboard
 
 Open <http://localhost:8080/dashboard>, enter the ops token (`ops-token` in the example above) and choose
-"Open fleet". It shows how many exposures are exploited and overdue, which ones to fix first, and the
-first 50 open exposures, of every ecosystem or of one. "Refresh" reads the fleet again; the page does
+"Open fleet". It shows how many exposures are exploited and overdue, in all and in each ecosystem, which
+ones to fix first, and the first 50 open exposures, of every ecosystem or of the one you choose. "Refresh" reads the fleet again; the page does
 not do so by itself. The token stays in the page and is gone when you reload it.
 
 ## Taking over a stage-1 service
