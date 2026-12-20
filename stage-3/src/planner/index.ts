@@ -1,10 +1,13 @@
 import type { PackageKey } from '../versions/index.ts';
 import { auction } from './auction.ts';
-import { catalogue } from './catalog.ts';
+import { catalogue, isOpen } from './catalog.ts';
 import type { Shelf } from './catalog.ts';
 import { Draft } from './draft.ts';
 import { lots } from './lots.ts';
-import type { Lot, Outlook } from './lots.ts';
+import type { Lot, Offer, Outlook } from './lots.ts';
+import { pick } from './pick.ts';
+import { Effort } from './site.ts';
+import type { Choices, Move } from './site.ts';
 import type { PlanInput, Upgrade } from './types.ts';
 
 export { quickPlan } from './quick.ts';
@@ -30,6 +33,8 @@ const LONGEST_SHARED_HORIZON = 14;
 const TURN = 0.7;
 /** The slots that a package sharing them is taken to need to move all its deployments. */
 const SLOTS_PER_SHARED = 2;
+/** The steps the search for moves that cost nothing may take. */
+const JOIN_STEPS = 30_000;
 
 /** The day's plan: which upgrades to make with the slots available (spec §10). */
 export function plan(input: PlanInput): Upgrade[] {
@@ -40,26 +45,43 @@ export function plan(input: PlanInput): Upgrade[] {
   const expected = Array.from({ length: MOST_DAYS }, (_, ahead) =>
     (ahead === 0 ? input.slots : latest.get((input.day + ahead) % WEEK) ?? input.slots));
   const outlook = outlookFor(input, shelves, expected);
-  const all = lots(input, shelves, outlook);
-
-  const draft = new Draft(input.slots);
-  const take = ({ shelf, target, members, worth }: Lot): void => {
-    members.forEach((deployment, m) => {
-      if (worth[m * outlook.days]! > 0) draft.add(deployment, shelf, target);
-    });
-  };
-  for (const { lot } of auction(all, expected.slice(0, outlook.days))) {
-    if (draft.isFull) break;
-    take(lot);
-  }
-  draft.fill(input, shelves);
-  if (!draft.isFull) {
+  const offer = lots(input, shelves, outlook);
+  const draft = new Draft(input.slots, shelves);
+  const isOpenToday = ({ worth }: Lot, member: number): boolean => worth[member * outlook.days]! > 0;
+  const winners = auction(offer.lots, expected.slice(0, outlook.days));
+  pick(draft, winners.map(({ lot, bid }) => ({ lot, value: bid * lot.moves.length })), offer.saving, isOpenToday);
+  join(input, draft, offer);
+  draft.fill(input);
+  if (draft.left > 0) {
     // And then to what prevents the most: a slot not used today is lost.
-    all.map((lot) => ({ lot, saved: savedToday(lot, outlook.days) }))
-      .sort((a, b) => b.saved - a.saved)
-      .forEach(({ lot }) => take(lot));
+    pick(draft, offer.lots.map((lot) => ({ lot, value: savedToday(lot, outlook.days) })), offer.saving, isOpenToday);
   }
   return draft.upgrades;
+}
+
+/** Lets every deployment make the moves that others make anyway, where they save something:
+ * their slots are paid for. */
+function join(input: PlanInput, draft: Draft, { saving, choicesFor }: Offer): void {
+  if (draft.moving.size === 0) return;
+  const effort = new Effort(JOIN_STEPS);
+  const isFree = (moves: readonly Move[]): boolean => draft.cost(moves) === 0;
+  for (const deployment of input.deployments.values()) {
+    if (!isOpen(deployment, input.day)) continue;
+    const site = draft.site(deployment);
+    const choices = choicesFor(deployment);
+    const moving: Choices = (shelf, running) =>
+      choices(shelf, running).filter((to) => draft.moving.get(shelf)?.has(to));
+    for (const shelf of draft.moving.keys()) {
+      const index = site.indexOf(shelf.name);
+      if (index < 0 || site.moved[index] !== -1) continue;
+      for (const to of moving(shelf, site.running[index]!)) {
+        const moves = site.complete(index, to, site.shelves.length, moving, effort, isFree);
+        if (!moves || saving(deployment, moves) <= 0) continue;
+        draft.add(site, moves);
+        break;
+      }
+    }
+  }
 }
 
 function savedToday({ members, worth }: Lot, days: number): number {

@@ -1,6 +1,6 @@
 import { compareVersions, ecosystemOf } from '../versions/index.ts';
 import type { Ecosystem, PackageKey } from '../versions/index.ts';
-import type { PlanAdvisory, PlanDeployment, PlanInput, PlanRelease } from './types.ts';
+import type { PlanAdvisory, PlanDeployment, PlanInput, PlanRelease, Requirement } from './types.ts';
 
 /** An advisory with its ranges as positions in its package's releases, oldest first. */
 export interface Hazard {
@@ -15,6 +15,10 @@ export interface Hazard {
   awaited: boolean;
 }
 
+/** A release's requirement: the package, and the part of its releases that is in the range, from
+ * the first position up to, but excluding, the last. */
+export interface Need { name: PackageKey; from: number; to: number }
+
 /** A package's releases and the advisories about it. */
 export interface Shelf {
   name: PackageKey;
@@ -23,8 +27,12 @@ export interface Shelf {
   releases: readonly PlanRelease[];
   position: ReadonlyMap<string, number>;
   hazards: Hazard[];
+  /** What each release requires. */
+  needs: (readonly Need[])[];
   /** For a running release, see `closers`; filled in when asked for. */
   closers: Map<number, Uint8Array>;
+  /** For a running release, those a plan may move to, the newest first; filled in when asked for. */
+  newer: Map<number, readonly number[]>;
 }
 
 /** The position of the first release that is not older than `version`. */
@@ -93,6 +101,17 @@ export function hazardsOf(shelves: ReadonlyMap<PackageKey, Shelf>): Map<string, 
   return hazards;
 }
 
+function needOf(shelf: Shelf | undefined, { package: name, range }: Requirement): Need {
+  if (!shelf) return { name, from: 0, to: 0 };
+  const ecosystem = ecosystemOf(name);
+  const { introduced, fixed } = range;
+  return {
+    name,
+    from: introduced === null ? 0 : lowerBound(ecosystem, shelf.releases, introduced),
+    to: fixed === null ? shelf.releases.length : lowerBound(ecosystem, shelf.releases, fixed),
+  };
+}
+
 const kept = new WeakMap<object, Map<PackageKey, Shelf>>();
 
 /** The shelves of the input's state. They do not depend on the day, so they are made once for
@@ -108,8 +127,14 @@ export function catalogue(input: PlanInput): ReadonlyMap<PackageKey, Shelf> {
       releases,
       position: new Map(releases.map((release, at) => [release.version, at])),
       hazards: [],
+      needs: [],
       closers: new Map(),
+      newer: new Map(),
     });
+  }
+  for (const shelf of shelves.values()) {
+    shelf.needs = shelf.releases.map(({ requires }) =>
+      requires.map((required) => needOf(shelves.get(required.package), required)));
   }
   let index = -1;
   for (const advisory of input.advisories.values()) {

@@ -21,7 +21,13 @@ class Standing {
     this.#days = days;
   }
 
-  /** The most this lot would pay for `day`, when the other days cost `prices`. */
+  /** The slots it takes on a day. */
+  get #slots(): number {
+    return this.lot.moves.length;
+  }
+
+  /** The most this lot would pay for each of its slots on `day`, when those of the other days
+   * cost `prices`. */
   bid(day: number, prices: Float64Array, best: Float64Array): number {
     const others = this.#planned.filter((planned) => planned !== day);
     this.#ifWon = this.#ifLost = others;
@@ -33,7 +39,7 @@ class Standing {
     let instead = 0;
     for (let other = 0; other < this.#days; other += 1) {
       if (other === day || others.includes(other)) continue;
-      const net = this.#added(other, best) - prices[other]!;
+      const net = this.#added(other, best) - prices[other]! * this.#slots;
       if (net <= instead) continue;
       instead = net;
       this.#ifLost = [...others, other];
@@ -45,12 +51,13 @@ class Standing {
       const rest = kept.filter((planned) => planned !== other);
       this.#saved(rest, best);
       const loss = this.#added(other, best);
-      if (loss >= prices[other]!) continue;
-      freed += prices[other]! - loss;
+      const price = prices[other]! * this.#slots;
+      if (loss >= price) continue;
+      freed += price - loss;
       kept = rest;
     }
     this.#ifWon = kept;
-    return gain + freed - instead;
+    return (gain + freed - instead) / this.#slots;
   }
 
   settle(won: boolean): void {
@@ -81,13 +88,26 @@ class Standing {
 
 /** The lots worth hearing: all that share a slot, and the single upgrades worth most. */
 function contenders(lots: readonly Lot[], slots: number): readonly Lot[] {
-  const most = (lot: Lot): number => lot.worth.reduce((a, b) => Math.max(a, b), 0);
-  const single = lots.filter((lot) => !lot.shelf.shared);
+  const isShared = (lot: Lot): boolean => lot.moves[0]!.shelf.shared;
+  const most = (lot: Lot): number =>
+    lot.worth.reduce((a, b) => Math.max(a, b), 0) / lot.moves.length;
+  const single = lots.filter((lot) => !isShared(lot));
   const heard = Math.ceil(HEARD * slots);
   if (single.length <= heard) return lots;
   const worth = Float64Array.from(single, most).sort();
   const least = worth[worth.length - heard]!;
-  return lots.filter((lot) => lot.shelf.shared || most(lot) >= least);
+  return lots.filter((lot) => isShared(lot) || most(lot) >= least);
+}
+
+/** The first bid for a slot that finds none, when they go to the highest bids. */
+function priceAt(bids: Float64Array, standings: readonly Standing[], slots: number): number {
+  const order = Array.from(bids.keys()).filter((i) => bids[i]! > 0).sort((a, b) => bids[b]! - bids[a]!);
+  let taken = 0;
+  for (const i of order) {
+    taken += standings[i]!.lot.moves.length;
+    if (taken > slots) return bids[i]!;
+  }
+  return 0;
 }
 
 /** Looks for a price for every day at which its slots go to the lots that gain most from them,
@@ -103,9 +123,7 @@ export function auction(lots: readonly Lot[], slots: readonly number[]): { lot: 
   for (let sweep = 0; sweep < SWEEPS; sweep += 1) {
     for (let day = days - 1; day >= 0; day -= 1) {
       for (let i = 0; i < bids.length; i += 1) bids[i] = standings[i]!.bid(day, prices, best);
-      // The price is the first bid that finds no slot.
-      const price = slots[day]! < bids.length ? bids.slice().sort()[bids.length - 1 - slots[day]!]! : 0;
-      prices[day] = Math.max(0, price);
+      prices[day] = priceAt(bids, standings, slots[day]!);
       for (let i = 0; i < bids.length; i += 1) standings[i]!.settle(bids[i]! > prices[day]!);
     }
   }

@@ -1,16 +1,18 @@
+import type { PackageKey } from '../versions/index.ts';
 import { catalogue, isOpen } from './catalog.ts';
-import type { Shelf } from './catalog.ts';
 import { Draft } from './draft.ts';
 import { lots } from './lots.ts';
-import type { PackageKey } from '../versions/index.ts';
+import type { Lot } from './lots.ts';
+import { pick } from './pick.ts';
+import type { Move } from './site.ts';
 import type { PlanDeployment, PlanInput, Upgrade } from './types.ts';
 
 /** How many changed states one ranking serves before it is made again. Making it takes most of
  * the time of a quick plan; a few scans or advisories change little of it. */
 const STATES = 25;
 
-/** Moving one package to one release: on whom, and what it saves there. */
-interface Job { name: PackageKey; version: string; members: readonly PlanDeployment[]; worth: Float64Array }
+/** Upgrades that go together, by name: what they save on each deployment, by its id. */
+interface Job { moves: readonly { name: PackageKey; version: string; saved: ReadonlyMap<string, number> }[]; members: readonly string[] }
 
 /** The jobs of a whole fleet. */
 interface Ranking {
@@ -25,10 +27,10 @@ interface Ranking {
  * outlives its own. */
 const rankings = new WeakMap<ReadonlyMap<string, PlanDeployment>, Ranking>();
 
-/** A plan for when many are asked for at once. It keeps to the same rules and ranks packages by
- * the loss their upgrade is expected to save in a week on the deployments open that day,
- * without weighing today's windows against later ones. The ranking may be older than the state,
- * but whether an upgrade is allowed, and whether an exposure could still be closed, is always
+/** A plan for when many are asked for at once. It keeps to the same rules and ranks upgrades by
+ * the loss they are expected to save in a week on the deployments open that day, without
+ * weighing today's windows against later ones. The ranking may be older than the state, but
+ * whether an upgrade is allowed, and whether an exposure could still be closed, is always
  * decided on the state as it is. */
 export function quickPlan(input: PlanInput): Upgrade[] {
   const { day, slots, deployments } = input;
@@ -39,30 +41,24 @@ export function quickPlan(input: PlanInput): Upgrade[] {
   for (const deployment of deployments.values()) {
     if (isOpen(deployment, day)) open.add(deployment.deployment_id);
   }
-  const ranked: { shelf: Shelf; target: number; movers: PlanDeployment[]; saved: number }[] = [];
-  for (const { name, version, members, worth } of jobs) {
-    const shelf = shelves.get(name)!;
-    const target = shelf.position.get(version)!;
-    if (shelf.releases[target]!.yanked) continue;
-    const movers: PlanDeployment[] = [];
-    let saved = 0;
-    members.forEach(({ deployment_id }, m) => {
-      if (!open.has(deployment_id)) return;
-      const deployment = deployments.get(deployment_id)!;
-      const running = deployment.packages.get(name);
-      if (running === undefined || shelf.position.get(running)! >= target) return;
-      movers.push(deployment);
-      saved += worth[m]!;
+  const savedBy = new Map<Move, ReadonlyMap<string, number>>();
+  const saving = (deployment: PlanDeployment, moves: readonly Move[]): number =>
+    moves.reduce((sum, move) => sum + (savedBy.get(move)?.get(deployment.deployment_id) ?? 0), 0);
+  const candidates = jobs.map((job) => {
+    const moves = job.moves.map(({ name, version, saved }) => {
+      const shelf = shelves.get(name)!;
+      const move = { shelf, to: shelf.position.get(version)! };
+      savedBy.set(move, saved);
+      return move;
     });
-    if (movers.length > 0) ranked.push({ shelf, target, movers, saved });
-  }
-  ranked.sort((a, b) => b.saved - a.saved);
-  const draft = new Draft(slots);
-  for (const { shelf, target, movers } of ranked) {
-    if (draft.isFull) return draft.upgrades;
-    for (const deployment of movers) draft.add(deployment, shelf, target);
-  }
-  draft.fill(input, shelves);
+    const members = job.members.filter((id) => open.has(id)).map((id) => deployments.get(id)!)
+      .filter(({ packages }) => moves.every(({ shelf }) => packages.has(shelf.name)));
+    const lot: Lot = { moves, members, worth: new Float64Array(0) };
+    return { lot, value: members.reduce((sum, member) => sum + Math.max(0, saving(member, moves)), 0) };
+  });
+  const draft = new Draft(slots, shelves);
+  pick(draft, candidates, saving, () => true);
+  draft.fill(input);
   return draft.upgrades;
 }
 
@@ -78,11 +74,14 @@ function rankingFor(input: PlanInput): Ranking {
     return known;
   }
   const outlook = { days: 1, horizon: 7, sharedHorizon: 7, ignoreWindows: true };
-  const jobs = lots(input, catalogue(input), outlook).map((lot) => ({
-    name: lot.shelf.name,
-    version: lot.shelf.releases[lot.target]!.version,
-    members: lot.members,
-    worth: lot.worth,
+  const offer = lots(input, catalogue(input), outlook);
+  const jobs = offer.lots.map(({ moves, members }) => ({
+    moves: moves.map((move) => ({
+      name: move.shelf.name,
+      version: move.shelf.releases[move.to]!.version,
+      saved: new Map(members.map((one) => [one.deployment_id, offer.saving(one, [move])])),
+    })),
+    members: members.map((member) => member.deployment_id),
   }));
   const made = { jobs, madeFor: state, usedFor: state, states: 0 };
   rankings.set(deployments, made);

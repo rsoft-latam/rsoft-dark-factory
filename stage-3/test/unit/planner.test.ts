@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { plan, quickPlan } from '../../src/planner/index.ts';
 import { startingPlan } from '../../src/planner/starting.ts';
 import type {
-  PlanAdvisory, PlanDeployment, PlanExposure, PlanInput, PlanRelease, Upgrade,
+  PlanAdvisory, PlanDeployment, PlanExposure, PlanInput, PlanRelease, Requirement, Upgrade,
 } from '../../src/planner/types.ts';
 import * as versions from '../../src/versions/index.ts';
 import type { Range } from '../../src/versions/index.ts';
@@ -34,6 +34,8 @@ interface Told {
   advisories: (Partial<PlanAdvisory> & { advisory_id: string; package: string; ranges: Range[] })[];
   /** As `<package key> <version>`. */
   yanked?: string[];
+  /** What a release requires, by `<package key> <version>`. */
+  requires?: Record<string, Requirement[]>;
   deployments: {
     id: string; criticality?: number; windows?: number[]; runs: Record<string, string>;
     frozen?: { from: number; until: number }[];
@@ -43,7 +45,8 @@ interface Told {
 function input(told: Told): PlanInput {
   const releases = new Map<string, PlanRelease[]>(Object.entries(told.releases).map(([name, versions]) =>
     [name, [...versions].sort((a, b) => compareVersions(name, a, b)).map((version) =>
-      ({ version, day: 0, yanked: told.yanked?.includes(`${name} ${version}`) ?? false }))]));
+      ({ version, day: 0, yanked: told.yanked?.includes(`${name} ${version}`) ?? false,
+        requires: told.requires?.[`${name} ${version}`] ?? [] }))]));
   const advisories = new Map<string, PlanAdvisory>(told.advisories.map((a) => [a.advisory_id, {
     severity: 50, likelihood: 50, published_day: 0, exploited_day: null, ...a,
   }]));
@@ -98,14 +101,55 @@ function keepsTheRules(told: PlanInput, upgrades: readonly Upgrade[]): void {
     assert.ok(!done.has(pair), 'once per deployment and package');
     done.add(pair);
   }
-  if (slotsOf(upgrades) === told.slots) return;
-  for (const { deployment_id, advisory_id, package: name, version } of told.exposures) {
-    if (done.has(JSON.stringify([deployment_id, name])) || !mayMove(deployment_id)) continue;
-    const closes = told.releases.get(name)!.some((release) => !release.yanked
-      && compareVersions(name, release.version, version) > 0
-      && !inRanges(name, release.version, told.advisories.get(advisory_id)!.ranges));
-    assert.ok(!closes, `a slot is free while ${deployment_id} ${advisory_id} could be closed`);
+  const movesOf = (id: string): Map<string, string> =>
+    new Map(upgrades.filter((one) => one.deployment_id === id).map((one) => [one.package, one.version]));
+  for (const { deployment_id: id } of upgrades) {
+    assert.ok(requirementsHold(told, id, movesOf(id)), `the requirements on ${id} hold`);
   }
+  if (slotsOf(upgrades) === told.slots) return;
+  for (const [id, { packages }] of told.deployments) {
+    if (!mayMove(id)) continue;
+    const made = movesOf(id);
+    for (const set of everySet(told, id, made)) {
+      const closed = told.exposures.find((one) => one.deployment_id === id && set.has(one.package)
+        && !inRanges(one.package, set.get(one.package)!, told.advisories.get(one.advisory_id)!.ranges));
+      if (!closed || !requirementsHold(told, id, new Map([...made, ...set]))) continue;
+      const added = [...set].map(([name, version]) => ({ deployment_id: id, package: name, version }));
+      assert.ok(slotsOf([...upgrades, ...added]) > told.slots,
+        `${id}, running ${JSON.stringify([...packages])}, could still close ${closed.advisory_id} with ${JSON.stringify([...set])}`);
+    }
+  }
+}
+
+/** Rule 3 of stage 3: what is required of and by the moved packages, once all have moved. */
+function requirementsHold(told: PlanInput, id: string, moves: ReadonlyMap<string, string>): boolean {
+  const running = new Map([...told.deployments.get(id)!.packages, ...moves]);
+  return [...running].every(([name, version]) =>
+    told.releases.get(name)!.find((one) => one.version === version)!.requires.every((required) => {
+      if (!moves.has(name) && !moves.has(required.package)) return true;
+      const there = running.get(required.package);
+      return there !== undefined && inRanges(required.package, there, [required.range]);
+    }));
+}
+
+/** Every set of upgrades that could be added on the deployment, requirements aside. */
+function* everySet(
+  told: PlanInput, id: string, made: ReadonlyMap<string, string>,
+): Generator<Map<string, string>> {
+  const { packages } = told.deployments.get(id)!;
+  const free = [...packages].filter(([name]) => !made.has(name)).map(([name, running]) => ({
+    name,
+    newer: told.releases.get(name)!.filter((one) => !one.yanked && compareVersions(name, one.version, running) > 0),
+  }));
+  function* from(at: number, set: Map<string, string>): Generator<Map<string, string>> {
+    if (at === free.length) {
+      yield set;
+      return;
+    }
+    yield* from(at + 1, set);
+    for (const { version } of free[at]!.newer) yield* from(at + 1, new Map([...set, [free[at]!.name, version]]));
+  }
+  yield* from(0, new Map());
 }
 
 const below = (fixed: string): Range[] => [{ introduced: null, fixed }];
@@ -166,6 +210,63 @@ test('rules 3 and 4 hold on random fleets, for every policy, and the input is le
       const later = { ...told, day: told.day + ahead, slots: next(12) };
       keepsTheRules(later, quickPlan(later));
     }
+  }
+});
+
+test('rules 3 and 4 hold where releases require each other, against every possible set', () => {
+  for (let seed = 1; seed <= 500; seed += 1) {
+    const next = random(seed);
+    const ecosystem = ['plain', 'wren', 'heron'][next(3)]!;
+    const names = ['a', 'b', 'c', 'd', 'e'].slice(0, 2 + next(4)).map((name) => `${ecosystem}/${name}`);
+    const texts = ['1.0.0', '1.1.0', '2.0.0', '3.0.0'].slice(0, 2 + next(3));
+    const range = (): Range => {
+      const [a, b] = [next(texts.length), next(texts.length)].sort((x, y) => x - y) as [number, number];
+      return { introduced: next(3) === 0 ? null : texts[a]!, fixed: a === b || next(3) === 0 ? null : texts[b]! };
+    };
+    const requires = Object.fromEntries(names.flatMap((name) => texts.map((text) =>
+      [`${name} ${text}`, names.filter((other) => other !== name && next(3) === 0)
+        .map((other) => ({ package: other, range: range() }))])));
+    const told = input({
+      day: next(50), slots: [1, 2, 3, 5, 100][next(5)]!,
+      releases: Object.fromEntries(names.map((name) => [name, texts])),
+      requires,
+      yanked: names.filter(() => next(6) === 0).map((name) => `${name} ${texts[next(texts.length)]!}`),
+      advisories: Array.from({ length: 1 + next(5) }, (_, i) => ({
+        advisory_id: `A${i}`, package: names[next(names.length)]!, severity: 1 + next(100), ranges: [range()],
+      })),
+      deployments: Array.from({ length: 1 + next(4) }, (_, i) => ({
+        id: `d${i}`, criticality: 1 + next(5),
+        windows: next(4) === 0 ? [next(7)] : [0, 1, 2, 3, 4, 5, 6],
+        runs: Object.fromEntries(names.filter(() => next(5) > 0).map((name) => [name, texts[next(2)]!])),
+      })),
+    });
+    for (const policy of [plan, quickPlan, startingPlan]) keepsTheRules(told, policy(told));
+  }
+});
+
+/** The example of stage 3, Plans. */
+const bundle = (slots: number): PlanInput => {
+  const needs = (introduced: string | null, fixed: string | null): Requirement[] =>
+    [{ package: 'plain/libz', range: { introduced, fixed } }];
+  return input({
+    day: 0, slots,
+    releases: {
+      'plain/libz': ['1.0.0', '1.1.0', '2.0.0'], 'plain/api': ['1.0.0', '2.0.0'], 'plain/worker': ['1.0.0', '2.0.0'],
+    },
+    requires: {
+      'plain/api 1.0.0': needs(null, '1.1.0'), 'plain/worker 1.0.0': needs(null, '1.1.0'),
+      'plain/api 2.0.0': needs('1.1.0', null), 'plain/worker 2.0.0': needs('1.1.0', '2.0.0'),
+    },
+    advisories: [{ advisory_id: 'A1', package: 'plain/libz', ranges: below('1.1.0') }],
+    deployments: [{ id: 'd1', runs: { 'plain/api': '1.0.0', 'plain/libz': '1.0.0', 'plain/worker': '1.0.0' } }],
+  });
+};
+
+test('packages that only fit together are upgraded together, when the slots allow it', () => {
+  for (const policy of [plan, quickPlan, startingPlan]) {
+    const made = policy(bundle(3)).map((one) => `${one.package} ${one.version}`).sort();
+    assert.deepEqual(made, ['plain/api 2.0.0', 'plain/libz 1.1.0', 'plain/worker 2.0.0']);
+    assert.deepEqual(policy(bundle(2)).filter((one) => one.package === 'plain/libz'), []);
   }
 });
 
