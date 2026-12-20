@@ -350,6 +350,28 @@ test('rules 3 and 4 hold where sets share their slots and these run out', () => 
   }
 });
 
+test('a plan does not depend on the order in which a scan listed the packages', () => {
+  for (let seed = 1; seed <= 300; seed += 1) {
+    const next = random(seed * 31);
+    const names = ['wren/a', 'plain/b', 'crane/c', 'heron/d', 'plain/e'];
+    const texts = ['1.0.0', '1.1.0', '1.2.0'];
+    const told = input({
+      day: 0, slots: 1 + next(4),
+      releases: Object.fromEntries(names.map((name) => [name, texts])),
+      // Few different values, so that many upgrades are worth the same.
+      advisories: names.map((name, i) => ({ advisory_id: `A${i}`, package: name, severity: 50, ranges: below(texts[1 + next(2)]!) })),
+      deployments: Array.from({ length: 4 }, (_, i) => ({
+        id: `d${i}`, criticality: 3, runs: Object.fromEntries(names.map((name) => [name, texts[next(2)]!])),
+      })),
+    });
+    const other = { ...told, state: {}, deployments: new Map([...told.deployments].map(([id, deployment]) =>
+      [id, { ...deployment, packages: new Map([...deployment.packages].sort(() => next(3) - 1)) }])) };
+    for (const policy of [plan, quickPlan, startingPlan]) {
+      assert.deepEqual(policy(other), policy(told), `${policy.name}, fleet ${seed}`);
+    }
+  }
+});
+
 test('a quick plan for the same open deployments and state is the same array', () => {
   const told = bundle(3);
   const first = quickPlan({ ...told, day: 3 });

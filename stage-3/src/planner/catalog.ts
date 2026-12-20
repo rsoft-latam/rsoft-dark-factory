@@ -189,11 +189,13 @@ class FleetCatalogue implements Catalogue {
   profileOf(packages: ReadonlyMap<PackageKey, string>): Profile {
     let profile = this.#profileOf.get(packages);
     if (profile) return profile;
+    // By name, whatever the order they are told in: that must not decide between equal plans.
+    const names = [...packages.keys()].sort();
     let key = '';
-    for (const [name, version] of packages) key += `${name} ${version} `;
+    for (const name of names) key += `${name} ${packages.get(name)!} `;
     profile = this.#profiles.get(key);
     if (!profile) {
-      const shelves = [...packages.keys()].map((name) => this.shelves.get(name)!);
+      const shelves = names.map((name) => this.shelves.get(name)!);
       const running = shelves.map((shelf) => shelf.position.get(packages.get(shelf.name)!)!);
       this.#profiles.set(key, profile = new Profile(shelves, running));
     }

@@ -113,7 +113,7 @@ export function lots(
   const single = totals(input, future, outlook.horizon);
   const shared = totals(input, future, outlook.sharedHorizon);
   const growths = new Map<PackageKey, Float64Array>();
-  const runners = behind(input, shelves, outlook);
+  const runners = behind(input, catalogue, outlook);
   const byDeployment = new Map<PlanDeployment, Map<Shelf, Runner>>();
   const best = new Map<Shelf, readonly number[]>();
   for (const [name, all] of runners) {
@@ -201,7 +201,7 @@ export function lots(
 
 /** By package, the deployments that could move to a newer release in the days ahead. */
 function behind(
-  input: PlanInput, shelves: ReadonlyMap<PackageKey, Shelf>, outlook: Outlook,
+  input: PlanInput, catalogue: Catalogue, outlook: Outlook,
 ): Map<PackageKey, Runner[]> {
   const order = new Map<string, number>();
   const fresh = new Int32Array(input.advisories.size);
@@ -223,17 +223,17 @@ function behind(
       if (outlook.ignoreWindows || isOpen(deployment, input.day + ahead)) open[ahead] = 1;
     }
     if (!open.includes(1)) continue;
-    for (const [name, version] of deployment.packages) {
-      const shelf = shelves.get(name)!;
-      const running = shelf.position.get(version)!;
-      if (running === shelf.releases.length - 1) continue;
+    const profile = catalogue.profileOf(deployment.packages);
+    profile.shelves.forEach((shelf, i) => {
+      const running = profile.running[i]!;
+      if (running === shelf.releases.length - 1) return;
       const runner = {
         deployment, running, late: late.get(deployment.deployment_id) ?? fresh, open, cost: none,
       };
-      const known = runners.get(name);
+      const known = runners.get(shelf.name);
       if (known) known.push(runner);
-      else runners.set(name, [runner]);
-    }
+      else runners.set(shelf.name, [runner]);
+    });
   }
   return runners;
 }
