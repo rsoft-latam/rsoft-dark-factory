@@ -650,6 +650,13 @@ class Dashboard(unittest.TestCase):
         expect(self.page.locator("#urgent-note")).to_contain_text("Left out: 1 exploited with the risk accepted")
         expect(self.page.locator("#urgent-table")).to_be_hidden()
         self.assertEqual(self.counts(), {"plain": [0, 0, 0], "wren": [2, 0, 0, 1], "heron": [1, 0, 0, 1], "crane": [1, 1, 0, 1]})
+        page = call("GET", "/exposures?limit=500", OPS)             # also when only a part was counted
+        part = {"exposures": page["exposures"][:2], "has_more": True}
+        self.page.route(lambda url: "limit=500" in url, lambda r: r.fulfill(json=part if "after" not in r.request.url else {"exposures": [], "has_more": True}))
+        self.tid("dashboard-refresh").click()
+        expect(self.page.locator("#counts-note")).to_contain_text("Partial")
+        expect(self.page.locator("#verdict")).to_have_text("The risk of all that is exploited is accepted for now")
+        self.page.unroute_all()
         call("POST", "/releases", FEED, {"package": "later", "version": "1.0.0", "day": 13})
         self.tid("dashboard-refresh").click()                       # the acceptance of A1 has ended
         expect(self.page.locator("#urgent-rows > *")).to_have_count(1)

@@ -271,7 +271,7 @@ function tile(name, count) {
 function showUrgent() {
   const { counts, urgent, accepted, searched, all, expanded, fleetDay } = whole;
   byId("urgent").hidden = counts === null || urgent.length + accepted.length === 0;
-  if (counts !== null && all) showVerdict({ ...JSON.parse(whole.summary), accepted: accepted.length });
+  if (counts !== null) showVerdict({ ...JSON.parse(whole.summary), accepted: accepted.length });
   const ecosystem = ecosystemField.value;
   const found = ecosystem === "" ? urgent : urgent.filter((one) => one.ecosystem === ecosystem);
   const few = expanded ? found : found.slice(0, URGENT_ROWS);
