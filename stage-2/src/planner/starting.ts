@@ -8,13 +8,20 @@ export function startingPlan(input: PlanInput): Upgrade[] {
   const { day, slots } = input;
   const shelves = catalogue(input);
   const hazards = hazardsOf(shelves);
+  /** The oldest release that closes an advisory's exposures, by what is run; many run the same. */
+  const oldest = Array.from({ length: input.advisories.size }, () => new Map<number, number>());
   const listed: { exposure: PlanExposure; weight: number; first: number }[] = [];
   for (const exposure of input.exposures) {
     const deployment = input.deployments.get(exposure.deployment_id)!;
     if (!isOpen(deployment, day)) continue;
     const hazard = hazards.get(exposure.advisory_id)!;
     const shelf = shelves.get(exposure.package)!;
-    const first = firstFree(shelf, hazard, shelf.position.get(exposure.version)!);
+    const running = shelf.position.get(exposure.version)!;
+    let first = oldest[hazard.index]!.get(running);
+    if (first === undefined) {
+      first = firstFree(shelf, hazard, running);
+      oldest[hazard.index]!.set(running, first);
+    }
     if (first < 0) continue;
     const { severity, exploited_day } = hazard.advisory;
     const exploited = exploited_day !== null && exploited_day <= day;

@@ -1,7 +1,7 @@
 import { catalogue, isOpen } from './catalog.ts';
 import type { Shelf } from './catalog.ts';
 import { Draft } from './draft.ts';
-import { TUNING, lots } from './lots.ts';
+import { lots } from './lots.ts';
 import type { PackageKey } from '../versions/index.ts';
 import type { PlanDeployment, PlanInput, Upgrade } from './types.ts';
 
@@ -77,8 +77,8 @@ function rankingFor(input: PlanInput): Ranking {
     known.states += 1;
     return known;
   }
-  const tuning = { ...TUNING, days: 1, horizon: 7 };
-  const jobs = lots(input, catalogue(input), tuning, true).map((lot) => ({
+  const outlook = { days: 1, horizon: 7, sharedHorizon: 7, ignoreWindows: true };
+  const jobs = lots(input, catalogue(input), outlook).map((lot) => ({
     name: lot.shelf.name,
     version: lot.shelf.releases[lot.target]!.version,
     members: lot.members,
