@@ -6,8 +6,11 @@ import type { PackageKey, Range } from '../versions/index.ts';
  * released, also for what a deployment runs and for an exposure, however the scan wrote it: so
  * the same version is the same text. The bounds of ranges are written as published. */
 
+export interface Requirement { package: PackageKey; range: Range }
 export interface PlanRelease {
   version: string; day: number;
+  /** What it needs to run with: other packages of its ecosystem, each in a range of versions. */
+  requires: readonly Requirement[];
   /** No plan may upgrade to it, but a deployment may still run it. */
   yanked: boolean;
 }
