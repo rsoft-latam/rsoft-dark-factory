@@ -6,6 +6,7 @@ import { respond } from "./app.ts";
 import type { Reply } from "./app.ts";
 import { RequestQueue } from "./queue.ts";
 import { receive } from "./request.ts";
+import type { Request } from "./request.ts";
 
 const FAILED: Reply = {
   status: 500,
@@ -16,7 +17,7 @@ export function createHttpServer(service: Service): Server {
   const queue = new RequestQueue(() => service.atRest());
   const server = createServer((message, response) => {
     handle(service, queue, message, response).catch((error: unknown) => {
-      console.error("connection lost:", error);
+      console.error(`${message.method} ${message.url} was not answered:`, error);
       response.destroy();
     });
   });
@@ -31,7 +32,13 @@ async function handle(
   message: IncomingMessage,
   response: ServerResponse,
 ) {
-  const request = await receive(message);
+  let request: Request;
+  try {
+    request = await receive(message);
+  } catch {
+    console.log(`${message.method} ${message.url}: the client left before the request was complete`);
+    return;
+  }
   await queue.turn();
   let reply: Reply;
   try {
