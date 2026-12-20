@@ -194,4 +194,73 @@ export default function (): void {
     invalid(await send('POST', '/_test/import', undefined, { raw: edited }), 'edited');
     await floor();
   });
+
+  for (const stage of [1, 2, 3]) {
+    const { document, shown } = JSON.parse(readFileSync(new URL(`stage-${stage}-export.json`, import.meta.url), 'utf8')) as {
+      document: object; shown: { summary: { day: number } };
+    };
+    const floor = shown.summary.day;
+    const exploited = async (query: string): Promise<boolean> =>
+      (await exposures(query)).find((e: { advisory_id: string }) => e.advisory_id === 'A1').exploited;
+
+    for (const [about, flagged, since] of [['before', floor + 3, 1], ['on', floor, floor], ['after', floor + 3, floor + 2]] as [string, number, number][]) {
+      test(`stage ${stage} taken over on day ${floor}: an exploit found to have begun ${about} that day`, async () => {
+        ok(await send('POST', '/_test/import', document), 204);
+        const reply = ok(await post('/advisories/A1/exploited', { day: flagged, since }, { token: TOKENS.feed }), 200);
+        assert.equal(reply.json.advisory.exploited_day, since);
+        await moveTo(floor + 5);
+        const look = async (): Promise<void> => {
+          for (let day = floor; day <= floor + 5; day++) {
+            assert.equal(await exploited(`?as_of=${day}`), since <= day, `as of day ${day}`);
+            for (let known = day; known <= floor + 5; known++) {
+              assert.equal(await exploited(`?as_of=${day}&known=${known}`), since <= day && flagged <= known, `as of day ${day}, known on ${known}`);
+            }
+            const [list, sum] = [await exposures(`?as_of=${day}`), ok(await get(`/summary?as_of=${day}`), 200).json];
+            assert.deepEqual([sum.open_exposures, sum.exploited_open], [list.length, list.filter((e: { exploited: boolean }) => e.exploited).length], `day ${day}`);
+          }
+          assert.equal(await exploited(''), true);
+          if (stage < 3) invalid(await get(`/exposures?as_of=${floor - 1}`));
+          else assert.equal(await exploited(`?as_of=${floor - 1}`), since <= floor - 1);
+        };
+        await look();
+        const text = ok(await send('GET', '/_test/export', undefined), 200).text;
+        await reset();
+        ok(await send('POST', '/_test/import', undefined, { raw: text }), 204);
+        await look();
+      });
+    }
+
+    test(`stage ${stage} taken over on day ${floor}: everything new works from there`, async () => {
+      ok(await send('POST', '/_test/import', document), 204);
+      const ops = { token: TOKENS.ops };
+      const feed = { token: TOKENS.feed };
+      const [first] = await exposures();
+      const { deployment_id, advisory_id } = first;
+      const { packages } = await deployment(deployment_id);
+      const about = { deployment_id, advisory_id };
+      ok(await post('/acceptances', { ...about, day: floor, until: floor + 1 }, ops), 201);
+      await moveTo(floor + 4);
+      ok(await post(`/deployments/${deployment_id}/scans`, { day: floor, packages: [] }, scanner), 200);       // late, on the first day there is
+      ok(await post(`/deployments/${deployment_id}/scans`, { day: floor + 2, packages }, scanner), 200);
+      ok(await post(`/advisories/${advisory_id}/amendments`, { day: floor + 5, severity: 100 }, feed), 200);
+      const seen = async (query: string) =>
+        (await exposures(`${query}&deployment_id=${deployment_id}`)).filter((e: { advisory_id: string }) => e.advisory_id === advisory_id)
+          .map((e: { opened_day: number; fix_by: number; accepted_until: number | null }) => [e.opened_day, e.fix_by, e.accepted_until]);
+      const look = async (): Promise<void> => {
+        assert.deepEqual(await seen(`?as_of=${floor}&known=${floor}`), [[first.opened_day, first.fix_by, floor + 1]]);
+        assert.deepEqual(await seen(`?as_of=${floor}`), []);
+        assert.deepEqual((await seen(`?as_of=${floor + 2}`)).map((e: unknown[]) => e[0]), [floor + 2]);
+        assert.deepEqual(await seen(`?as_of=${floor + 5}`), [[floor + 2, floor + 9, null]]);
+      };
+      await look();
+      ok(await post(`/advisories/${advisory_id}/withdrawal`, { day: floor + 6 }, feed), 200);
+      assert.deepEqual(await seen(`?as_of=${floor + 6}`), []);
+      const text = ok(await send('GET', '/_test/export', undefined), 200).text;
+      await reset();
+      ok(await send('POST', '/_test/import', undefined, { raw: text }), 204);
+      await look();
+      assert.equal((await summary()).day, floor + 6);
+      ok(await post('/plans', { day: floor + 7, slots: 3 }, ops), 201);
+    });
+  }
 }
