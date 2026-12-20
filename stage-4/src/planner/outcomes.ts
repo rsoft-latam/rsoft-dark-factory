@@ -95,12 +95,13 @@ export function outcomesOf(input: PlanInput, catalogue: Catalogue, pulse: Pulse)
       }
     }
   }
+  const current = new Map<PlanDeployment, ReadonlyMap<PackageKey, number>>();
   return {
     isThere: (team, ahead) => 1 - model.awayIn(team, ahead),
     isCurrent: (deployment, name) => {
-      const all = pending.get(deployment);
-      if (!all?.some(({ attempt }) => attempt.upgrades.some((one) => one.package === name))) return 1;
-      return model.isCurrent(all, deployment.team_id, name);
+      let chances = current.get(deployment);
+      if (!chances) current.set(deployment, chances = model.current(pending.get(deployment) ?? [], deployment.team_id));
+      return chances.get(name) ?? 1;
     },
   };
 }
@@ -266,26 +267,45 @@ class Model {
     return 1 - days[ahead]![0]!;
   }
 
-  /** The chance that none of the attempts without news moved the package, the oldest first. */
-  isCurrent(pending: readonly { ago: number; attempt: Attempt }[], team: string, name: PackageKey): number {
+  /** For every package in the attempts without news, the oldest first: the chance that none of
+   * them moved it. */
+  current(pending: readonly { ago: number; attempt: Attempt }[], team: string): Map<PackageKey, number> {
+    const chances = new Map<PackageKey, number>();
+    if (pending.length === 0) return chances;
     const away = this.#away.get(team)!;
     let nothingYet = 1;
-    let unmoved = 0;
     let total = 0;
-    pending.forEach(({ ago, attempt }, i) => {
+    const within = new Map<PackageKey, number[]>();
+    const steps = pending.map(({ ago, attempt: { upgrades } }, i) => {
+      for (const { package: name } of upgrades) {
+        const known = within.get(name);
+        if (known) known.push(i);
+        else within.set(name, [i]);
+      }
+      // That one upgrade was not made, and that none was.
       const one = away[ago]! + (1 - away[ago]!) * this.#failed;
-      const none = away[ago]! + (1 - away[ago]!) * this.#failed ** attempt.upgrades.length;
+      const none = away[ago]! + (1 - away[ago]!) * this.#failed ** upgrades.length;
       // The first attempt that changed something is this one, and the report of it is late.
       const weight = nothingYet * this.#lateShare * stillLate(ago);
       total += weight * (1 - none);
-      const isIn = ({ upgrades }: Attempt): boolean => upgrades.some((upgrade) => upgrade.package === name);
-      let still = isIn(attempt) ? one - none : 1 - none;
-      for (const next of pending.slice(i + 1)) {
-        if (isIn(next.attempt)) still *= away[next.ago]! + (1 - away[next.ago]!) * this.#failed;
-      }
-      unmoved += weight * still;
       nothingYet *= none;
+      return { one, none, weight };
     });
-    return (unmoved + nothingYet) / (total + nothingYet);
+    for (const [name, attempts] of within) {
+      let unmoved = 0;
+      // The chance that the attempts after this one did not move it either.
+      let later = 1;
+      let next = attempts.length - 1;
+      for (let i = steps.length - 1; i >= 0; i -= 1) {
+        const { one, none, weight } = steps[i]!;
+        const isIn = attempts[next] === i;
+        unmoved += weight * (isIn ? one - none : 1 - none) * later;
+        if (!isIn) continue;
+        later *= one;
+        next -= 1;
+      }
+      chances.set(name, (unmoved + nothingYet) / (total + nothingYet));
+    }
+    return chances;
   }
 }
