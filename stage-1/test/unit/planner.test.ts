@@ -159,6 +159,36 @@ test('the quick plan sees a new state', () => {
   assert.deepEqual(quickPlan({ ...told, state: {}, deployments: upgraded, exposures: [] }), []);
 });
 
+test('a quick plan ranked for an older state keeps the rules of the state as it is', () => {
+  for (let seed = 1; seed <= 60; seed += 1) {
+    const next = random(seed);
+    const versions = ['1.0.0', '1.1.0', '1.2.0', '2.0.0'];
+    const releases = { a: versions, b: versions, c: versions };
+    const advisories = Array.from({ length: 8 }, (_, i) => ({
+      advisory_id: `A${i}`, package: 'abc'[next(3)]!, severity: next(101),
+      ranges: [{ introduced: null, fixed: versions[1 + next(3)]! }],
+    }));
+    const fleet = new Map<string, PlanDeployment>();
+    // As in the service, the fleet's map stays the same object while what it holds changes.
+    for (let step = 0; step < 40; step += 1) {
+      const told = input({
+        day: step, slots: [1, 4, 40][next(3)]!, releases, advisories,
+        deployments: Array.from({ length: 6 }, (_, i) => ({
+          id: `d${i}`,
+          windows: next(2) === 0 ? [next(7)] : [0, 1, 2, 3, 4, 5, 6],
+          runs: Object.fromEntries(['a', 'b', 'c'].filter(() => next(4) > 0)
+            .map((name) => [name, versions[next(4)]!])),
+        })),
+      });
+      for (const [id, deployment] of told.deployments) fleet.set(id, deployment);
+      for (let again = 0; again <= next(3); again += 1) {
+        const now = { ...told, day: step + again, deployments: fleet };
+        keepsTheRules(now, quickPlan(now));
+      }
+    }
+  }
+});
+
 test('one upgrade goes to a release that closes every exposure of the package', () => {
   const told = input({
     day: 0, slots: 1,

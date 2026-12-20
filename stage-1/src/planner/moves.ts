@@ -4,12 +4,14 @@ import type { Shelf } from './catalog.ts';
 import { forecast } from './forecast.ts';
 import type { PlanExposure, PlanInput, Upgrade } from './types.ts';
 
-/** Single days looked at, then whole weeks: what a later slot may be used for. */
 export interface Tuning {
   days: number; weeks: number; horizon: number; turn: number;
   fade: number; unknown: number; release: number;
 }
+/** Found by playing generated quarters. Changing one of them by a third moved the share of the
+ * loss removed by less than one point, so none needs to be exact. */
 export const TUNING: Tuning = {
+  /** A later slot is looked for in this many single days, and then in whole weeks. */
   days: 14,
   weeks: 3,
   /** Days over which a slot's saving is counted, at most and where slots are short. */
@@ -33,7 +35,7 @@ const daysToFix = (severity: number): number =>
 export interface Move extends Bidder { upgrade: Upgrade; pair: string }
 
 /** One deployment and package as a key. Neither part can hold a space. */
-const pairOf = (deployment: string, name: string): string => `${deployment} ${name}`;
+export const pairOf = (deployment: string, name: string): string => `${deployment} ${name}`;
 
 /** Every upgrade worth a slot, with what it saves in each period open to its deployment. */
 export function bids(
@@ -171,11 +173,12 @@ export function closable(
   input: PlanInput, shelves: ReadonlyMap<string, Shelf>, onlyToday = true,
 ): Map<string, Upgrade> {
   const hazards = hazardsOf(shelves);
+  const weekday = input.day % 7;
   const found = new Map<string, Upgrade>();
   for (const { deployment_id, advisory_id, package: name, version } of input.exposures) {
+    if (onlyToday && !input.deployments.get(deployment_id)!.windows.includes(weekday)) continue;
     const pair = pairOf(deployment_id, name);
     if (found.has(pair)) continue;
-    if (onlyToday && !input.deployments.get(deployment_id)?.windows.includes(input.day % 7)) continue;
     const shelf = shelves.get(name)!;
     const free = firstFree(hazards.get(advisory_id)!, shelf.position.get(version)!);
     if (free >= 0) {
