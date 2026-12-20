@@ -1,5 +1,5 @@
 import type { PackageKey } from '../versions/index.ts';
-import { catalogue, isOpen } from './catalog.ts';
+import { catalogue, isAccepted, isOpen } from './catalog.ts';
 import { Draft } from './draft.ts';
 import { lots } from './lots.ts';
 import type { Lot } from './lots.ts';
@@ -40,9 +40,10 @@ const STEPS = 400;
  * decided on the state as it is. */
 export function quickPlan(input: PlanInput): Upgrade[] {
   if (input.slots <= 0) return [];
-  // Within a state, a plan depends on the day only by the deployments that are open: what may
-  // be upgraded is the same, and so is the plan, as the same array.
-  let key = `${input.slots}`;
+  // Within a state, a plan depends on the day only by the deployments that are open and the
+  // risks that are accepted: else the plan is the same, as the same array.
+  // Acceptances run out from day to day, so their number tells which are left.
+  let key = `${input.slots} ${input.exposures.filter((one) => isAccepted(one, input.day)).length}`;
   for (const deployment of input.deployments.values()) {
     if (isOpen(deployment, input.day)) key += ` ${deployment.deployment_id}`;
   }
@@ -54,7 +55,7 @@ export function quickPlan(input: PlanInput): Upgrade[] {
 }
 
 function makePlan(input: PlanInput): Upgrade[] {
-  const { day, slots, deployments } = input;
+  const { day, deployments } = input;
   const { jobs } = rankingFor(input);
   const known = catalogue(input);
   const { shelves } = known;
@@ -77,7 +78,7 @@ function makePlan(input: PlanInput): Upgrade[] {
     const lot: Lot = { moves, members, worth: new Float64Array(0) };
     return { lot, value: members.reduce((sum, member) => sum + Math.max(0, saving(member, moves)), 0) };
   });
-  const draft = new Draft(slots, known);
+  const draft = new Draft(input, known);
   pick(draft, candidates, saving, () => true);
   draft.fill(input, STEPS);
   return draft.upgrades;

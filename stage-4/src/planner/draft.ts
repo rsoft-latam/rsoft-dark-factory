@@ -1,4 +1,4 @@
-import { allNewer, isOpen } from './catalog.ts';
+import { allNewer, isAccepted, isOpen } from './catalog.ts';
 import type { Catalogue, Shelf } from './catalog.ts';
 import { Site } from './site.ts';
 import type { Effort, Move } from './site.ts';
@@ -19,9 +19,17 @@ export class Draft {
   readonly moving = new Map<Shelf, Set<number>>();
   #taken = 0;
 
-  constructor(slots: number, catalogue: Catalogue) {
-    this.slots = slots;
+  constructor(input: PlanInput, catalogue: Catalogue) {
+    this.slots = input.slots;
     this.#catalogue = catalogue;
+    // Rule 4 does not count an exposure accepted on the plan's day.
+    for (const exposure of input.exposures) {
+      if (!isAccepted(exposure, input.day)) continue;
+      const { accepted } = this.site(input.deployments.get(exposure.deployment_id)!);
+      const known = accepted.get(exposure.package);
+      if (known) known.add(exposure.advisory_id);
+      else accepted.set(exposure.package, new Set([exposure.advisory_id]));
+    }
   }
 
   get left(): number {

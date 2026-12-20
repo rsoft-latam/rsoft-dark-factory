@@ -40,6 +40,9 @@ interface Told {
     id: string; criticality?: number; windows?: number[]; runs: Record<string, string>;
     frozen?: { from: number; until: number }[];
   }[];
+  /** The last accepted day, by `<deployment id> <advisory id>`. */
+  accepted?: Record<string, number>;
+  withdrawn?: string[];
 }
 
 function input(told: Told): PlanInput {
@@ -54,6 +57,7 @@ function input(told: Told): PlanInput {
     deployment_id: d.id, team_id: 't1', criticality: d.criticality ?? 3,
     windows: d.windows ?? [0, 1, 2, 3, 4, 5, 6],
     packages: new Map(Object.entries(d.runs)), last_scan_day: 0, frozen: d.frozen ?? [],
+    scans: [{ day: 0, received: 0, packages: new Map(Object.entries(d.runs)) }],
   }]));
   const exposures: PlanExposure[] = [];
   for (const d of deployments.values()) {
@@ -63,6 +67,7 @@ function input(told: Told): PlanInput {
       exposures.push({
         deployment_id: d.deployment_id, advisory_id: a.advisory_id, package: a.package, version,
         opened_day: a.published_day, fix_by: a.published_day + daysToFix(a.severity),
+        accepted_until: told.accepted?.[`${d.deployment_id} ${a.advisory_id}`] ?? null,
       });
     }
   }
@@ -112,6 +117,7 @@ function keepsTheRules(told: PlanInput, upgrades: readonly Upgrade[]): void {
     const made = movesOf(id);
     for (const set of everySet(told, id, made)) {
       const closed = told.exposures.find((one) => one.deployment_id === id && set.has(one.package)
+        && (one.accepted_until === null || one.accepted_until < told.day)
         && !inRanges(one.package, set.get(one.package)!, told.advisories.get(one.advisory_id)!.ranges));
       if (!closed || !requirementsHold(told, id, new Map([...made, ...set]))) continue;
       const added = [...set].map(([name, version]) => ({ deployment_id: id, package: name, version }));
@@ -369,6 +375,61 @@ test('a plan does not depend on the order in which a scan listed the packages', 
     for (const policy of [plan, quickPlan, startingPlan]) {
       assert.deepEqual(policy(other), policy(told), `${policy.name}, fleet ${seed}`);
     }
+  }
+});
+
+test('rule 4 does not count what is accepted on the day of the plan, and does from the day after', () => {
+  for (let seed = 1; seed <= 400; seed += 1) {
+    const next = random(seed * 104729);
+    const names = ['wren/a', 'wren/b', 'plain/a'];
+    const texts = ['1.0.0', '1.1.0', '2.0.0'];
+    const ids = ['d0', 'd1', 'd2'];
+    const advisories = names.flatMap((name, i) => [0, 1].map((k) => ({
+      advisory_id: `A${i}${k}`, package: name, ranges: below(texts[1 + next(2)]!), severity: 1 + next(39),
+    })));
+    const told = input({
+      day: 10, slots: 1 + next(8),
+      releases: Object.fromEntries(names.map((name) => [name, texts])),
+      requires: { 'wren/b 1.0.0': [{ package: 'wren/a', range: { introduced: null, fixed: '1.1.0' } }] },
+      advisories,
+      accepted: Object.fromEntries(ids.flatMap((id) => advisories.filter(() => next(2) === 0)
+        .map((one) => [`${id} ${one.advisory_id}`, 9 + next(4)]))),
+      deployments: ids.map((id) => ({ id, runs: Object.fromEntries(names.map((name) => [name, '1.0.0'])) })),
+    });
+    for (const policy of [plan, quickPlan, startingPlan]) {
+      for (let day = 10; day <= 14; day += 1) keepsTheRules({ ...told, day }, policy({ ...told, day }));
+    }
+  }
+});
+
+test('the starting policy leaves accepted exposures off its list', () => {
+  const told = (until: number): PlanInput => input({
+    day: 5, slots: 5, releases: { 'plain/a': ['1.0.0', '1.1.0'] },
+    advisories: [{ advisory_id: 'A1', package: 'plain/a', ranges: below('1.1.0') }],
+    accepted: { 'd1 A1': until }, deployments: [{ id: 'd1', runs: { 'plain/a': '1.0.0' } }],
+  });
+  assert.equal(startingPlan(told(5)).length, 0);
+  assert.equal(startingPlan(told(4)).length, 1);
+});
+
+test('an advisory amended or withdrawn is taken as it is now', () => {
+  const told = input({
+    day: 1, slots: 5, releases: { 'plain/a': ['1.0.0', '1.1.0', '1.2.0'] },
+    advisories: [
+      { advisory_id: 'A0', package: 'plain/a', ranges: below('1.1.0') },
+      { advisory_id: 'A1', package: 'plain/a', ranges: below('1.1.0') },
+    ],
+    deployments: [{ id: 'd1', runs: { 'plain/a': '1.1.0' } }],
+  });
+  const amended = { ...told.advisories.get('A1')!, ranges: below('1.2.0') };
+  const exposure = { deployment_id: 'd1', advisory_id: 'A1', package: 'plain/a', version: '1.1.0', opened_day: 1, fix_by: 91, accepted_until: null };
+  for (const policy of [plan, quickPlan, startingPlan]) {
+    policy(told);
+    // A0 is withdrawn and A1 covers one release more: the same fleet, another state.
+    const after = { ...told, state: {}, advisories: new Map([['A1', amended]]), exposures: [exposure] };
+    assert.deepEqual(policy(after), [{ deployment_id: 'd1', package: 'plain/a', version: '1.2.0' }], policy.name);
+    if (policy !== startingPlan) continue;
+    assert.deepEqual(policy({ ...told, state: {}, advisories: new Map(), exposures: [] }), []);
   }
 });
 

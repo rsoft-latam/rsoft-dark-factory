@@ -166,12 +166,15 @@ export class Site {
     return found;
   }
 
+  /** By package, its advisories whose risk is accepted today; see `Draft.accept`. */
+  readonly accepted = new Map<PackageKey, Set<string>>();
+
   /** The packages, not moved yet, with an exposure that some newer release closes. */
   *closable(): Generator<{ index: number; closing: Uint8Array }> {
     for (let index = 0; index < this.shelves.length; index += 1) {
       const shelf = this.shelves[index]!;
       if (this.moved[index] !== -1 || shelf.hazards.length === 0) continue;
-      const closing = closers(shelf, this.running[index]!);
+      const closing = closers(shelf, this.running[index]!, this.accepted.get(shelf.name));
       if (closing.includes(1)) yield { index, closing };
     }
   }

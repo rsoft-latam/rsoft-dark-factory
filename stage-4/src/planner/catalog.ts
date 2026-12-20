@@ -1,7 +1,7 @@
 import { compareVersions, ecosystemOf } from '../versions/index.ts';
 import type { PackageKey, Range } from '../versions/index.ts';
 import { Profile } from './profile.ts';
-import type { PlanAdvisory, PlanDeployment, PlanInput, PlanRelease } from './types.ts';
+import type { PlanAdvisory, PlanDeployment, PlanExposure, PlanInput, PlanRelease } from './types.ts';
 
 /** An advisory with its ranges as positions in its package's releases, oldest first. */
 export interface Hazard {
@@ -68,15 +68,16 @@ function inside(shelf: Shelf, { introduced, fixed }: Range): [from: number, to: 
 }
 
 /** 1 for each release that a plan may upgrade to from the one at `running` and that closes an
- * exposure of it. What is open for a deployment is every advisory that covers what it runs. */
-export function closers(shelf: Shelf, running: number): Uint8Array {
-  const known = shelf.closers.get(running);
+ * exposure of it. What is open for a deployment is every advisory that covers what it runs;
+ * those in `accepted` do not count (stage 4, Accepted risk). */
+export function closers(shelf: Shelf, running: number, accepted?: ReadonlySet<string>): Uint8Array {
+  const known = accepted ? undefined : shelf.closers.get(running);
   if (known) return known;
   const count = shelf.releases.length;
   const change = new Int32Array(count + 1);
   let open = 0;
-  for (const { covers, runs } of shelf.hazards) {
-    if (covers[running] === 0) continue;
+  for (const { advisory, covers, runs } of shelf.hazards) {
+    if (covers[running] === 0 || accepted?.has(advisory.advisory_id)) continue;
     open += 1;
     for (let i = 0; i < runs.length; i += 2) {
       change[runs[i]!]! += 1;
@@ -89,7 +90,7 @@ export function closers(shelf: Shelf, running: number): Uint8Array {
     covering += change[at]!;
     if (at > running && covering < open && !shelf.releases[at]!.yanked) closing[at] = 1;
   }
-  shelf.closers.set(running, closing);
+  if (!accepted) shelf.closers.set(running, closing);
   return closing;
 }
 
@@ -111,6 +112,11 @@ export function isOpen(deployment: PlanDeployment, day: number): boolean {
     && !deployment.frozen.some(({ from, until }) => from <= day && day <= until);
 }
 
+/** Whether the risk of an exposure is accepted on `day`, the plan's day or a later one. */
+export function isAccepted({ accepted_until }: PlanExposure, day: number): boolean {
+  return accepted_until !== null && day <= accepted_until;
+}
+
 /** The hazards by advisory id. */
 export function hazardsOf(shelves: ReadonlyMap<PackageKey, Shelf>): Map<string, Hazard> {
   const hazards = new Map<string, Hazard>();
@@ -125,7 +131,7 @@ export function hazardsOf(shelves: ReadonlyMap<PackageKey, Shelf>): Map<string, 
 class FleetCatalogue implements Catalogue {
   readonly shelves = new Map<PackageKey, Shelf>();
   readonly #stamp: string;
-  readonly #hazards: (Hazard | null)[] = [];
+  #hazards = new Map<string, Hazard>();
   readonly #profiles = new Map<string, Profile>();
   readonly #profileOf = new WeakMap<ReadonlyMap<PackageKey, string>, Profile>();
 
@@ -166,23 +172,43 @@ class FleetCatalogue implements Catalogue {
     });
   }
 
-  /** Takes in new advisories, and those told again with their day of exploitation. */
+  /** Takes in the advisories as they are now: new, flagged and amended ones, and drops those
+   * withdrawn. */
   update(advisories: ReadonlyMap<string, PlanAdvisory>): void {
+    const before = this.#hazards;
+    const now = new Map<string, Hazard>();
+    const changed = new Set<Shelf>();
     let index = -1;
-    for (const advisory of advisories.values()) {
+    let kept = 0;
+    for (const [id, advisory] of advisories) {
       index += 1;
-      const known = this.#hazards[index];
-      if (known?.advisory === advisory) continue;
-      if (known && known.advisory.advisory_id === advisory.advisory_id) {
-        known.advisory = advisory;
-        continue;
-      }
       const shelf = this.shelves.get(advisory.package);
       if (!shelf) continue;
-      const hazard = hazardOf(shelf, advisory, index);
-      this.#hazards[index] = hazard;
-      shelf.hazards.push(hazard);
+      const known = before.get(id);
+      if (known) kept += 1;
+      if (known && (known.advisory === advisory || known.advisory.ranges === advisory.ranges)) {
+        known.advisory = advisory;
+        known.index = index;
+        now.set(id, known);
+        continue;
+      }
+      now.set(id, hazardOf(shelf, advisory, index));
+      changed.add(shelf);
+    }
+    if (kept < before.size) {
+      for (const [id, { advisory }] of before) {
+        if (!now.has(id)) changed.add(this.shelves.get(advisory.package)!);
+      }
+    }
+    this.#hazards = now;
+    if (changed.size === 0) return;
+    for (const shelf of changed) {
+      shelf.hazards = [];
       shelf.closers.clear();
+    }
+    for (const hazard of now.values()) {
+      const shelf = this.shelves.get(hazard.advisory.package)!;
+      if (changed.has(shelf)) shelf.hazards.push(hazard);
     }
   }
 

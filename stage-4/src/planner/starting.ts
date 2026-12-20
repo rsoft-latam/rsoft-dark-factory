@@ -1,4 +1,4 @@
-import { allNewer, catalogue, hazardsOf, isOpen } from './catalog.ts';
+import { allNewer, catalogue, hazardsOf, isAccepted, isOpen } from './catalog.ts';
 import type { Hazard } from './catalog.ts';
 import { Draft, STEPS, report } from './draft.ts';
 import type { Choices, Move, Site } from './site.ts';
@@ -17,16 +17,17 @@ interface Entry {
   isHopeless: boolean;
 }
 
-/** The starting policy of stage 3, to the letter. */
+/** The starting policy of stage 4, to the letter: that of stage 3, with the exposures accepted on
+ * the plan's day left off the list. */
 export function startingPlan(input: PlanInput): Upgrade[] {
-  const { day, slots } = input;
+  const { day } = input;
   const known = catalogue(input);
   const hazards = hazardsOf(known.shelves);
-  const draft = new Draft(slots, known);
+  const draft = new Draft(input, known);
   const listed: Entry[] = [];
   for (const exposure of input.exposures) {
     const deployment = input.deployments.get(exposure.deployment_id)!;
-    if (!isOpen(deployment, day)) continue;
+    if (isAccepted(exposure, day) || !isOpen(deployment, day)) continue;
     const hazard = hazards.get(exposure.advisory_id)!;
     const site = draft.site(deployment);
     const index = site.indexOf(exposure.package);

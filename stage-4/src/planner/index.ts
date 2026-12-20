@@ -46,7 +46,7 @@ export function plan(input: PlanInput): Upgrade[] {
     (ahead === 0 ? input.slots : latest.get((input.day + ahead) % WEEK) ?? input.slots));
   const outlook = outlookFor(input, shelves, expected);
   const offer = lots(input, known, outlook);
-  const draft = new Draft(input.slots, known);
+  const draft = new Draft(input, known);
   const isOpenToday = ({ worth }: Lot, member: number): boolean => worth[member * outlook.days]! > 0;
   const winners = auction(offer.lots, expected.slice(0, outlook.days));
   pick(draft, winners.map(({ lot, bid }) => ({ lot, value: bid * lot.moves.length })), offer.saving, isOpenToday);
