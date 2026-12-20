@@ -1,9 +1,12 @@
+import type { Pulse } from './limit.ts';
 import type { Lot } from './lots.ts';
 
 /** How often every day's price is set anew. */
 const SWEEPS = 10;
 /** Lots of a single upgrade heard for every slot there is. The rest, worth least, win none. */
 const HEARD = 1.2;
+/** The bids between two looks at the time. */
+const BATCH = 50;
 
 /** A lot with the days it is planned for. It may be planned for several: each member then moves
  * on the day that is best for it, and a day is worth what it adds to the others. */
@@ -113,7 +116,9 @@ function priceAt(bids: Float64Array, standings: readonly Standing[], slots: numb
 /** Looks for a price for every day at which its slots go to the lots that gain most from them,
  * and returns the lots that would pay for a slot today, the one that would pay most first.
  * `slots` holds the slots of every day ahead. */
-export function auction(lots: readonly Lot[], slots: readonly number[]): { lot: Lot; bid: number }[] {
+export function auction(
+  lots: readonly Lot[], slots: readonly number[], pulse: Pulse,
+): { lot: Lot; bid: number }[] {
   const days = slots.length;
   const prices = new Float64Array(days);
   const standings = contenders(lots, slots.reduce((sum, count) => sum + count, 0))
@@ -122,7 +127,10 @@ export function auction(lots: readonly Lot[], slots: readonly number[]): { lot: 
   const bids = new Float64Array(standings.length);
   for (let sweep = 0; sweep < SWEEPS; sweep += 1) {
     for (let day = days - 1; day >= 0; day -= 1) {
-      for (let i = 0; i < bids.length; i += 1) bids[i] = standings[i]!.bid(day, prices, best);
+      for (let i = 0; i < bids.length; i += 1) {
+        if (i % BATCH === 0) pulse();
+        bids[i] = standings[i]!.bid(day, prices, best);
+      }
       prices[day] = priceAt(bids, standings, slots[day]!);
       for (let i = 0; i < bids.length; i += 1) standings[i]!.settle(bids[i]! > prices[day]!);
     }

@@ -15,6 +15,7 @@ export function pick(
   isMember: (lot: Lot, member: number) => boolean,
 ): void {
   const queue = candidates.map(({ lot, value }) => {
+    draft.pulse();
     let whole = 0;
     lot.members.forEach((deployment, m) => {
       if (isMember(lot, m)) whole += Math.max(0, saving(deployment, lot.moves));
@@ -23,6 +24,7 @@ export function pick(
   }).filter(({ whole, value }) => whole > 0 && value > 0).sort((a, b) => a.rate - b.rate);
 
   while (queue.length > 0) {
+    draft.pulse();
     const next = queue.pop()!;
     const cost = draft.cost(next.lot.moves);
     if (cost > draft.left) continue;

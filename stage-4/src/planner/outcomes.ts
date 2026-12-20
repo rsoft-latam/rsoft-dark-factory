@@ -1,5 +1,6 @@
 import type { PackageKey } from '../versions/index.ts';
 import type { Catalogue } from './catalog.ts';
+import type { Pulse } from './limit.ts';
 import type { PlanDeployment, PlanInput, PlanScan, Upgrade } from './types.ts';
 
 /* What became of earlier plans, as far as the scans tell.
@@ -45,7 +46,7 @@ interface Attempt {
   done: number | null;
 }
 
-export function outcomesOf(input: PlanInput, catalogue: Catalogue): Outcomes {
+export function outcomesOf(input: PlanInput, catalogue: Catalogue, pulse: Pulse): Outcomes {
   const { day } = input;
   const first = day - DAYS_BACK;
   const later = new Map<PlanDeployment, PlanScan[]>();
@@ -68,6 +69,7 @@ export function outcomesOf(input: PlanInput, catalogue: Catalogue): Outcomes {
   for (const plan of input.pastPlans) {
     const ago = day - plan.day;
     if (ago < 1 || ago > days) continue;
+    pulse();
     const groups = byDeployment(plan.upgrades);
     // In the order of the deployments, so that sums and products come out the same in every copy
     // of the state, whatever order a plan's upgrades are kept in.
@@ -81,7 +83,7 @@ export function outcomesOf(input: PlanInput, catalogue: Catalogue): Outcomes {
       mine[ago]!.push({ deployment, upgrades, done });
     }
   }
-  const model = new Model(attempts, days, lateShare);
+  const model = new Model(attempts, days, lateShare, pulse);
   const pending = new Map<PlanDeployment, { ago: number; attempt: Attempt }[]>();
   for (const all of attempts.values()) {
     for (let ago = days; ago >= 1; ago -= 1) {
@@ -146,12 +148,12 @@ class Model {
   /** The same for the days to come, as far as asked for. */
   readonly #ahead = new Map<string, Float64Array[]>();
 
-  constructor(attempts: ReadonlyMap<string, readonly (readonly Attempt[])[]>, days: number, lateShare: number) {
+  constructor(attempts: ReadonlyMap<string, readonly (readonly Attempt[])[]>, days: number, lateShare: number, pulse: Pulse) {
     this.#attempts = attempts;
     this.#days = days;
     this.#lateShare = lateShare;
     this.#leavesOn = new Float64Array(days + 1).fill(PRIOR.leaves.share);
-    for (let round = 0; round < ROUNDS; round += 1) this.#fit();
+    for (let round = 0; round < ROUNDS; round += 1) this.#fit(pulse);
   }
 
   /** The chance of seeing what is seen of an attempt when its team was there. */
@@ -172,7 +174,7 @@ class Model {
     return to;
   }
 
-  #fit(): void {
+  #fit(pulse: Pulse): void {
     const states = LONGEST_AWAY + 1;
     const leftOn = new Float64Array(this.#days + 1);
     const thereOn = new Float64Array(this.#days + 1);
@@ -182,6 +184,7 @@ class Model {
     let tried = PRIOR.failed.count;
     let failed = PRIOR.failed.count * PRIOR.failed.share;
     for (const [team, all] of this.#attempts) {
+      pulse();
       // What the days show, from the first one looked back on to yesterday.
       const there: number[] = [];
       const gone: number[] = [];

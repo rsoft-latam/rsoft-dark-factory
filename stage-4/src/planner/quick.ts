@@ -31,7 +31,7 @@ const rankings = new WeakMap<ReadonlyMap<string, PlanDeployment>, Ranking>();
 const plans = new WeakMap<object, Map<string, Upgrade[]>>();
 
 /** The steps that the search for rule 4 may take in one quick plan; see `Draft.fill`. */
-const STEPS = 400;
+const STEPS = 1_000;
 
 /** A plan for when many are asked for at once. It keeps to the same rules and ranks upgrades by
  * the loss they are expected to save in a week on the deployments open that day, without

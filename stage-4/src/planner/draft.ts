@@ -1,26 +1,34 @@
 import { allNewer, isAccepted, isOpen } from './catalog.ts';
 import type { Catalogue, Shelf } from './catalog.ts';
+import { noLimit } from './limit.ts';
+import type { Pulse } from './limit.ts';
 import { Site } from './site.ts';
 import type { Effort, Move } from './site.ts';
 import type { PlanDeployment, PlanInput, Upgrade } from './types.ts';
 
-/** The steps that the searches for sets may take in one plan. Generated quarters need a few
- * hundred; only requirements made to be difficult come near. */
-export const STEPS = 5_000;
+/** The steps that the searches for sets may take in one plan. Only requirements made to be
+ * difficult come near. */
+export const STEPS = 10_000;
+/** The steps that every deployment has for itself before any gets more. */
+const SHARE = 20;
 
 /** A plan being made: counts the slots its upgrades take (stage 2, Plans) and knows what is
  * moved on every deployment, so that rule 3 can be asked of any further move. */
 export class Draft {
   readonly upgrades: Upgrade[] = [];
   readonly slots: number;
+  readonly pulse: Pulse;
   readonly #catalogue: Catalogue;
   readonly #sites = new Map<string, Site>();
   /** The releases moved to whose slot other deployments share, by package. */
   readonly moving = new Map<Shelf, Set<number>>();
+  /** How many upgrades a deployment had when it was last seen that no further one goes alone. */
+  readonly #hasNoSingles = new Map<Site, number>();
   #taken = 0;
 
-  constructor(input: PlanInput, catalogue: Catalogue) {
+  constructor(input: PlanInput, catalogue: Catalogue, pulse = noLimit) {
     this.slots = input.slots;
+    this.pulse = pulse;
     this.#catalogue = catalogue;
     // Rule 4 does not count an exposure accepted on the plan's day.
     for (const exposure of input.exposures) {
@@ -75,37 +83,61 @@ export class Draft {
   }
 
   /** Rule 4: while a slot is left, closes whatever a set of upgrades of one deployment can still
-   * close. Single upgrades come first, for every deployment: they need no search. Then sets,
-   * the deployments that run least first, so that one that is hard to search takes nothing from
-   * those that are not. What steps run out for today is searched on with the next plan.
+   * close. Single upgrades come first, for every deployment: they need no search, so no limit
+   * on steps can cost one. Then sets: every deployment has a few steps of its own, and those
+   * for which they did not suffice share the rest, the ones that run least first. So one that is
+   * hard to search takes nothing from those that are not. What steps run out for today is
+   * searched on with the next plan.
    *
-   * One pass is enough: what was not possible or too dear for a deployment stays so, because
-   * later upgrades use up at least the slots they save it. */
+   * One pass over the deployments is enough: what is too dear for one stays so, because later
+   * upgrades use up at least the slots they save it. But an upgrade can let another of the same
+   * deployment follow alone, so its singles are tried again after every change to it. */
   fill(input: PlanInput, steps = STEPS): void {
-    const open = [...input.deployments.values()]
-      .filter((deployment) => isOpen(deployment, input.day))
-      .map((deployment) => this.site(deployment));
-    for (const site of open) {
+    this.fillSingles(input, this.pulse);
+    const sites = this.#open(input).sort((a, b) => a.shelves.length - b.shelves.length);
+    const unclear = sites.filter((site) => !this.#fillSets(site, { left: SHARE, pulse: this.pulse }));
+    const effort = { left: steps, pulse: this.pulse };
+    report(input.day, unclear.filter((site) => !this.#fillSets(site, effort)).length);
+  }
+
+  /** The part of rule 4 that needs no search: every upgrade that can be made alone. */
+  fillSingles(input: PlanInput, pulse = noLimit): void {
+    for (const site of this.#open(input)) {
       if (this.left <= 0) return;
+      pulse();
+      this.#fillSingles(site);
+    }
+  }
+
+  #open({ deployments, day }: PlanInput): Site[] {
+    return [...deployments.values()].filter((one) => isOpen(one, day)).map((one) => this.site(one));
+  }
+
+  #fillSingles(site: Site): void {
+    if (this.#hasNoSingles.get(site) === site.count) return;
+    // After the first round, only packages tied to one that has just moved can have become free.
+    let among: ReadonlySet<number> | null = null;
+    do {
+      const tied = new Set<number>();
       for (const { index, closing } of site.closable()) {
+        if (among && !among.has(index)) continue;
         const shelf = site.shelves[index]!;
         const singles = site.singles(index).filter((to) => closing[to] === 1);
         const joins = singles.findLast((to) => this.cost([{ shelf, to }]) === 0);
         const to = joins ?? singles.at(-1);
-        if (to !== undefined && this.affords([{ shelf, to }])) this.add(site, [{ shelf, to }]);
+        if (to === undefined || !this.affords([{ shelf, to }])) continue;
+        this.add(site, [{ shelf, to }]);
+        for (const { other } of site.profile.ties[index]!) tied.add(other);
       }
-    }
-    const effort = { left: steps };
-    let unclear = 0;
-    for (const site of open.sort((a, b) => a.shelves.length - b.shelves.length)) {
-      if (this.left <= 0) break;
-      if (!this.#fillSets(site, effort)) unclear += 1;
-    }
-    report(input.day, unclear);
+      among = tied;
+    } while (among.size > 0);
+    this.#hasNoSingles.set(site, site.count);
   }
 
   /** False when the steps did not suffice to tell whether there is another set. */
   #fillSets(site: Site, effort: Effort): boolean {
+    if (this.left <= 0) return true;
+    this.pulse();
     let isClear = true;
     for (const { index, closing } of site.closable()) {
       const reachable: number[] = [];
@@ -121,7 +153,10 @@ export class Draft {
       for (const to of reachable) {
         moves ??= site.complete(index, to, site.shelves.length, allNewer, effort, this.affords);
       }
-      if (moves) this.add(site, moves);
+      if (moves) {
+        this.add(site, moves);
+        this.#fillSingles(site);
+      }
       if (effort.left <= 0) isClear = false;
     }
     return isClear;

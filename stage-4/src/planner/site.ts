@@ -1,14 +1,15 @@
 import type { PackageKey } from '../versions/index.ts';
 import { allNewer, closers } from './catalog.ts';
 import type { Catalogue, Shelf } from './catalog.ts';
-import { suits } from './profile.ts';
+import type { Pulse } from './limit.ts';
+import { LOOKS, suits } from './profile.ts';
 import type { Move, Profile } from './profile.ts';
 import type { PlanDeployment } from './types.ts';
 
 export type { Move } from './profile.ts';
 
 /** A number of steps that searches may take. They are exact until it runs out. */
-export interface Effort { left: number }
+export interface Effort { left: number; pulse?: Pulse }
 
 /** The order in which releases of a package are tried, best first. Those left out are not. */
 export type Choices = (shelf: Shelf, running: number) => readonly number[];
@@ -93,7 +94,9 @@ export class Site {
     /** The releases that a package could move to next to everything moved. */
     const optionsFor = (other: number): number[] => {
       const fits = this.profile.fitting[other]!;
-      return choices(this.shelves[other]!, this.running[other]!).filter((at) => fits[at] === 1
+      const all = choices(this.shelves[other]!, this.running[other]!);
+      effort.left -= (all.length * ties[other]!.length) / LOOKS;
+      return all.filter((at) => fits[at] === 1
         && ties[other]!.every((tie) => this.moved[tie.other] === -1 || suits(tie, at, this.moved[tie.other]!)));
     };
     const search = (): Move[] | null => {
@@ -110,6 +113,7 @@ export class Site {
       if (mustMove.size === 0) return moves;
       if (made.length + mustMove.size > most) return null;
       effort.left -= 1;
+      effort.pulse?.();
       if (effort.left <= 0) return null;
       let next = -1;
       let options: number[] = [];
@@ -154,7 +158,7 @@ export class Site {
       const kept = this.moved.slice();
       this.moved.fill(-1);
       const given = Math.min(profile.stepsLeft, effort.left);
-      const own = { left: given };
+      const own = { ...effort, left: given };
       for (const most of [3, this.moved.length]) {
         if (!found && own.left > 0) found = this.complete(index, to, most, allNewer, own, () => true);
       }

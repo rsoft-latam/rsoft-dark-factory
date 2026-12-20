@@ -5,6 +5,8 @@ import type { Choices, Move } from './site.ts';
 import type { Catalogue, Shelf } from './catalog.ts';
 import { forecast } from './forecast.ts';
 import type { Forecast } from './forecast.ts';
+import { noLimit } from './limit.ts';
+import type { Pulse } from './limit.ts';
 import { outcomesOf } from './outcomes.ts';
 import type { Outcomes } from './outcomes.ts';
 import type { PlanDeployment, PlanInput } from './types.ts';
@@ -113,18 +115,19 @@ interface Runner {
 
 /** Every lot that would save something. */
 export function lots(
-  input: PlanInput, catalogue: Catalogue, outlook: Outlook,
+  input: PlanInput, catalogue: Catalogue, outlook: Outlook, pulse = noLimit,
 ): Offer {
   const { shelves } = catalogue;
   const future = forecast(input, shelves);
-  const outcomes = outcomesOf(input, catalogue);
+  const outcomes = outcomesOf(input, catalogue, pulse);
   const single = totals(input, future, outlook.horizon);
   const shared = totals(input, future, outlook.sharedHorizon);
   const growths = new Map<PackageKey, Float64Array>();
-  const runners = behind(input, catalogue, outlook, outcomes);
+  const runners = behind(input, catalogue, outlook, outcomes, pulse);
   const byDeployment = new Map<PlanDeployment, Map<Shelf, Runner>>();
   const best = new Map<Shelf, readonly number[]>();
   for (const [name, all] of runners) {
+    pulse();
     const shelf = shelves.get(name)!;
     const growth = future.growth(name);
     growths.set(name, growth);
@@ -160,7 +163,7 @@ export function lots(
     return sum * outcomes.isThere(deployment.team_id, 0);
   };
 
-  const effort = { left: STEPS };
+  const effort = { left: STEPS, pulse };
   const found = new Map<string, { moves: readonly Move[]; members: PlanDeployment[] }>();
   const propose = (deployment: PlanDeployment, moves: readonly Move[]): void => {
     const sorted = [...moves].sort((a, b) => (a.shelf.name < b.shelf.name ? -1 : 1));
@@ -171,6 +174,7 @@ export function lots(
     else if (known.members.at(-1) !== deployment) known.members.push(deployment);
   };
   for (const [deployment, mine] of byDeployment) {
+    pulse();
     const site = new Site(deployment, catalogue);
     const choices = choicesFor(deployment);
     for (const shelf of mine.keys()) {
@@ -195,6 +199,7 @@ export function lots(
   for (const { moves, members } of found.values()) {
     const worth = new Float64Array(members.length * outlook.days);
     members.forEach((deployment, m) => {
+      pulse();
       const mine = byDeployment.get(deployment)!;
       const row = worth.subarray(m * outlook.days, (m + 1) * outlook.days);
       for (const { shelf, to } of moves) {
@@ -212,6 +217,7 @@ export function lots(
 /** By package, the deployments that could move to a newer release in the days ahead. */
 function behind(
   input: PlanInput, catalogue: Catalogue, outlook: Outlook, outcomes: Outcomes,
+  pulse: Pulse,
 ): Map<PackageKey, Runner[]> {
   const order = new Map<string, number>();
   const fresh = new Int32Array(input.advisories.size);
@@ -223,7 +229,10 @@ function behind(
   const accepted = new Map<string, Int32Array>();
   for (const { deployment_id, advisory_id, fix_by, accepted_until } of input.exposures) {
     let mine = late.get(deployment_id);
-    if (!mine) late.set(deployment_id, mine = fresh.slice());
+    if (!mine) {
+      pulse();
+      late.set(deployment_id, mine = fresh.slice());
+    }
     const at = order.get(advisory_id)!;
     mine[at] = Math.max(0, fix_by + 1 - input.day);
     if (accepted_until === null || accepted_until < input.day) continue;
@@ -234,6 +243,7 @@ function behind(
   const none = new Float64Array(0);
   const runners = new Map<PackageKey, Runner[]>();
   for (const deployment of input.deployments.values()) {
+    pulse();
     const open = new Uint8Array(outlook.days);
     for (let ahead = 0; ahead < open.length; ahead += 1) {
       if (outlook.ignoreWindows || isOpen(deployment, input.day + ahead)) open[ahead] = 1;

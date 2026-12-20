@@ -10,9 +10,9 @@ export interface Move { shelf: Shelf; to: number }
 interface Tie { other: number; asks: Link | undefined; asked: Link | undefined }
 
 /** The steps the searches for one profile may take together while its releases stay the same. */
-const STEPS = 6_000;
-/** How many looks at a release count as a step. */
-const LOOKS = 60;
+const STEPS = 10_000;
+/** How many looks at a release take about as long as a step. */
+export const LOOKS = 1_000;
 
 /** What can be upgraded together where certain releases run. Deployments that run the same
  * share it, and it holds as long as no release is added or yanked. */

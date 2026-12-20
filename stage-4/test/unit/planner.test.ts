@@ -83,8 +83,9 @@ function slotsOf(upgrades: readonly Upgrade[]): number {
   return plain.length + new Set(shared.map((one) => JSON.stringify([one.package, one.version]))).size;
 }
 
-/** Rules 3 and 4 as stage 2 has them, checked from the words of the specification. */
-function keepsTheRules(told: PlanInput, upgrades: readonly Upgrade[]): void {
+/** Rules 3 and 4, checked from the words of the specification; rule 4 against every set of at
+ * most `largest` upgrades. */
+function keepsTheRules(told: PlanInput, upgrades: readonly Upgrade[], largest = Infinity): void {
   const mayMove = (id: string): boolean => {
     const { windows, frozen } = told.deployments.get(id)!;
     return windows.includes(told.day % 7)
@@ -115,8 +116,9 @@ function keepsTheRules(told: PlanInput, upgrades: readonly Upgrade[]): void {
   for (const [id, { packages }] of told.deployments) {
     if (!mayMove(id)) continue;
     const made = movesOf(id);
-    for (const set of everySet(told, id, made)) {
-      const closed = told.exposures.find((one) => one.deployment_id === id && set.has(one.package)
+    const exposures = told.exposures.filter((one) => one.deployment_id === id);
+    for (const set of everySet(told, id, made, largest)) {
+      const closed = exposures.find((one) => set.has(one.package)
         && (one.accepted_until === null || one.accepted_until < told.day)
         && !inRanges(one.package, set.get(one.package)!, told.advisories.get(one.advisory_id)!.ranges));
       if (!closed || !requirementsHold(told, id, new Map([...made, ...set]))) continue;
@@ -140,7 +142,7 @@ function requirementsHold(told: PlanInput, id: string, moves: ReadonlyMap<string
 
 /** Every set of upgrades that could be added on the deployment, requirements aside. */
 function* everySet(
-  told: PlanInput, id: string, made: ReadonlyMap<string, string>,
+  told: PlanInput, id: string, made: ReadonlyMap<string, string>, largest: number,
 ): Generator<Map<string, string>> {
   const { packages } = told.deployments.get(id)!;
   const free = [...packages].filter(([name]) => !made.has(name)).map(([name, running]) => ({
@@ -148,7 +150,7 @@ function* everySet(
     newer: told.releases.get(name)!.filter((one) => !one.yanked && compareVersions(name, one.version, running) > 0),
   }));
   function* from(at: number, set: Map<string, string>): Generator<Map<string, string>> {
-    if (at === free.length) {
+    if (at === free.length || set.size === largest) {
       yield set;
       return;
     }
@@ -219,33 +221,38 @@ test('rules 3 and 4 hold on random fleets, for every policy, and the input is le
   }
 });
 
+/** A few small deployments whose packages require parts of each other's releases. */
+function tiedFleet(seed: number): PlanInput {
+  const next = random(seed);
+  const ecosystem = ['plain', 'wren', 'heron'][next(3)]!;
+  const names = ['a', 'b', 'c', 'd', 'e'].slice(0, 2 + next(4)).map((name) => `${ecosystem}/${name}`);
+  const texts = ['1.0.0', '1.1.0', '2.0.0', '3.0.0'].slice(0, 2 + next(3));
+  const range = (): Range => {
+    const [a, b] = [next(texts.length), next(texts.length)].sort((x, y) => x - y) as [number, number];
+    return { introduced: next(3) === 0 ? null : texts[a]!, fixed: a === b || next(3) === 0 ? null : texts[b]! };
+  };
+  const requires = Object.fromEntries(names.flatMap((name) => texts.map((text) =>
+    [`${name} ${text}`, names.filter((other) => other !== name && next(3) === 0)
+      .map((other) => ({ package: other, range: range() }))])));
+  return input({
+    day: next(50), slots: [1, 2, 3, 5, 100][next(5)]!,
+    releases: Object.fromEntries(names.map((name) => [name, texts])),
+    requires,
+    yanked: names.filter(() => next(6) === 0).map((name) => `${name} ${texts[next(texts.length)]!}`),
+    advisories: Array.from({ length: 1 + next(5) }, (_, i) => ({
+      advisory_id: `A${i}`, package: names[next(names.length)]!, severity: 1 + next(100), ranges: [range()],
+    })),
+    deployments: Array.from({ length: 1 + next(4) }, (_, i) => ({
+      id: `d${i}`, criticality: 1 + next(5),
+      windows: next(4) === 0 ? [next(7)] : [0, 1, 2, 3, 4, 5, 6],
+      runs: Object.fromEntries(names.filter(() => next(5) > 0).map((name) => [name, texts[next(2)]!])),
+    })),
+  });
+}
+
 test('rules 3 and 4 hold where releases require each other, against every possible set', () => {
   for (let seed = 1; seed <= 500; seed += 1) {
-    const next = random(seed);
-    const ecosystem = ['plain', 'wren', 'heron'][next(3)]!;
-    const names = ['a', 'b', 'c', 'd', 'e'].slice(0, 2 + next(4)).map((name) => `${ecosystem}/${name}`);
-    const texts = ['1.0.0', '1.1.0', '2.0.0', '3.0.0'].slice(0, 2 + next(3));
-    const range = (): Range => {
-      const [a, b] = [next(texts.length), next(texts.length)].sort((x, y) => x - y) as [number, number];
-      return { introduced: next(3) === 0 ? null : texts[a]!, fixed: a === b || next(3) === 0 ? null : texts[b]! };
-    };
-    const requires = Object.fromEntries(names.flatMap((name) => texts.map((text) =>
-      [`${name} ${text}`, names.filter((other) => other !== name && next(3) === 0)
-        .map((other) => ({ package: other, range: range() }))])));
-    const told = input({
-      day: next(50), slots: [1, 2, 3, 5, 100][next(5)]!,
-      releases: Object.fromEntries(names.map((name) => [name, texts])),
-      requires,
-      yanked: names.filter(() => next(6) === 0).map((name) => `${name} ${texts[next(texts.length)]!}`),
-      advisories: Array.from({ length: 1 + next(5) }, (_, i) => ({
-        advisory_id: `A${i}`, package: names[next(names.length)]!, severity: 1 + next(100), ranges: [range()],
-      })),
-      deployments: Array.from({ length: 1 + next(4) }, (_, i) => ({
-        id: `d${i}`, criticality: 1 + next(5),
-        windows: next(4) === 0 ? [next(7)] : [0, 1, 2, 3, 4, 5, 6],
-        runs: Object.fromEntries(names.filter(() => next(5) > 0).map((name) => [name, texts[next(2)]!])),
-      })),
-    });
+    const told = tiedFleet(seed);
     for (const policy of [plan, quickPlan, startingPlan]) keepsTheRules(told, policy(told));
   }
 });
@@ -258,6 +265,8 @@ test('deployments that are hard to search take nothing from those that are not',
   const requires: Record<string, Requirement[]> = {
     'wren/client 1.0.0': [{ package: 'wren/easy', range: { introduced: null, fixed: '1.1.0' } }],
     'wren/client 1.1.0': [{ package: 'wren/easy', range: { introduced: '1.1.0', fixed: null } }],
+    // Goes alone only once the plan has moved the package that comes after it.
+    'wren/first 1.1.0': [{ package: 'wren/second', range: { introduced: '1.1.0', fixed: null } }],
   };
   // Around a ring, every release but the first asks for a part of the releases of the next ten.
   hard.forEach((name, i) => texts.forEach((text, at) => {
@@ -271,10 +280,11 @@ test('deployments that are hard to search take nothing from those that are not',
     day: 0, slots: 1000,
     releases: {
       ...Object.fromEntries(hard.map((name) => [name, texts])),
+      'wren/first': ['1.0.0', '1.1.0'], 'wren/second': ['1.0.0', '1.1.0'],
       'wren/single': ['1.0.0', '1.1.0'], 'wren/easy': ['1.0.0', '1.1.0'], 'wren/client': ['1.0.0', '1.1.0'],
     },
     requires,
-    advisories: ['wren/single', 'wren/easy', ...hard].flatMap((name) => [
+    advisories: ['wren/single', 'wren/easy', 'wren/first', 'wren/second', ...hard].flatMap((name) => [
       { advisory_id: `${name.slice(5)}-old`, package: name, ranges: below('1.1.0'), severity: 10 },
       // What closes the one opens a worse one: only rule 4 asks for these upgrades.
       { advisory_id: `${name.slice(5)}-new`, package: name, ranges: [{ introduced: '1.1.0', fixed: null }], severity: 100 },
@@ -285,14 +295,55 @@ test('deployments that are hard to search take nothing from those that are not',
       })),
       { id: 'b', runs: { 'wren/single': '1.0.0' } },
       { id: 'c', runs: { 'wren/easy': '1.0.0', 'wren/client': '1.0.0' } },
+      // Runs the most, so its sets are looked for last, when no steps are left.
+      { id: 'd', runs: { ...Object.fromEntries(hard.map((name) => [name, '1.0.0'])), 'wren/first': '1.0.0', 'wren/second': '1.0.0' } },
     ],
   });
   for (const policy of [plan, quickPlan, startingPlan]) {
     const made = policy({ ...told, state: {}, deployments: new Map(told.deployments) });
     const of = (id: string): number => made.filter((one) => one.deployment_id === id).length;
     assert.deepEqual([of('b'), of('c')], [1, 2], policy.name);
+    const singles = made.filter((one) => one.deployment_id === 'd').map((one) => one.package);
+    assert.ok(singles.includes('wren/first') && singles.includes('wren/second'), policy.name);
   }
   for (const { arguments: [line] } of log.mock.calls) assert.match(line, /rule 4 was cut off for \d+ deployments/);
+});
+
+test('no upgrade is missed in a fleet of some size, also right after a release', (context) => {
+  const log = context.mock.method(console, 'log', () => {});
+  for (let seed = 1; seed <= 12; seed += 1) {
+    const next = random(seed);
+    const names = Array.from({ length: 16 }, (_, i) => `${['plain', 'wren', 'heron', 'crane'][i % 4]}/p${i}`);
+    const releases = Object.fromEntries(names.map((name) =>
+      [name, Array.from({ length: 12 + next(8) }, (_, at) => `1.${at}.0`)]));
+    const requires = Object.fromEntries(names.flatMap((name, i) => releases[name]!.flatMap((text) => {
+      if (next(3) === 0) return [];
+      const other = names[(i + 4 * (1 + next(3))) % 16]!;
+      const from = next(releases[other]!.length);
+      return [[`${name} ${text}`, [{ package: other, range: {
+        introduced: next(3) === 0 ? null : `1.${from}.0`, fixed: next(3) === 0 ? null : `1.${from + 1 + next(8)}.0`,
+      } }]]];
+    })));
+    const told = input({
+      day: 10, slots: 1000, releases, requires,
+      advisories: Array.from({ length: 80 }, (_, i) => ({
+        advisory_id: `A${i}`, package: names[next(16)]!, severity: next(101),
+        ranges: [{ introduced: next(2) === 0 ? null : `1.${next(12)}.0`, fixed: `1.${13 + next(3)}.0` }],
+      })),
+      deployments: Array.from({ length: 80 }, (_, i) => ({
+        id: `d${i}`, runs: Object.fromEntries(names.filter(() => next(10) > 0).map((name) => [name, `1.${next(4)}.0`])),
+      })),
+    });
+    quickPlan(told);
+    const released = new Map([...told.releases, ['plain/p0', [...told.releases.get('plain/p0')!,
+      { version: '1.30.0', day: 10, yanked: false, requires: [] }]]]);
+    const later = { ...told, releases: released, state: {} };
+    for (const policy of [quickPlan, plan, startingPlan]) {
+      const made = policy({ ...later, deployments: policy === quickPlan ? told.deployments : new Map(told.deployments) });
+      keepsTheRules(later, made, 1);
+    }
+  }
+  assert.equal(log.mock.callCount(), 0, 'and no search for sets was cut off');
 });
 
 test('a set that joins what the plan already does is made with the last slot, or with none', () => {
@@ -679,14 +730,27 @@ test('the starting policy: weight first, then ids by code unit, and the oldest c
   ]);
 });
 
-test('a plan whose time has expired is given up, and one with time left is as without a limit', () => {
-  const told = input({
-    day: 3, slots: 1,
-    releases: { 'plain/a': ['1.0.0', '1.1.0'] },
-    advisories: [{ advisory_id: 'A1', package: 'plain/a', ranges: below('1.1.0') }],
-    deployments: [{ id: 'd1', runs: { 'plain/a': '1.0.0' } }],
-  });
-  assert.equal(plan(told, () => true), null);
-  assert.equal(plan(told).length, 1);
-  assert.deepEqual(plan(told, () => false), plan(told));
+test('wherever its time expires, a plan is given up or legal, and the next one is as if it was the first', () => {
+  const fleets = [...Array.from({ length: 60 }, (_, i) => tiedFleet(i + 1)), ...[2, 7, 50].map((slots) => (
+    { ...history(4, (day, team) => team === 'near' || day < 3), slots }))];
+  let givenUp = 0;
+  let cutShort = 0;
+  for (const told of fleets) {
+    const afresh = (): PlanInput => ({ ...told, state: {}, deployments: new Map(told.deployments) });
+    const whole = plan(afresh());
+    let asked = 0;
+    assert.deepEqual(plan(afresh(), () => { asked += 1; return false; }), whole, 'asking changes nothing');
+    const kept = afresh();
+    for (let most = 0; most <= asked; most += 1) {
+      let count = 0;
+      const made = plan(kept, () => { count += 1; return count > most; });
+      assert.ok(count <= most + 1 || made, 'it stops at the first yes');
+      if (made) keepsTheRules(told, made);
+      else givenUp += 1;
+      if (made && most < asked) cutShort += 1;
+      keepsTheRules(told, quickPlan(kept));
+      assert.deepEqual(plan(kept), whole, `after ${most} of ${asked} questions`);
+    }
+  }
+  assert.ok(givenUp > 1000 && cutShort > 10, `${givenUp} given up, ${cutShort} cut short`);
 });
