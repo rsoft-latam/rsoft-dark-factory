@@ -559,6 +559,33 @@ class Dashboard(unittest.TestCase):
         expect(self.page.locator("#day-form")).to_be_hidden()
         self.is_present()
 
+    def test_after_taking_over_an_older_service(self):
+        """The document of a real stage-2 service, exported on day 6: nothing before that day can be read."""
+        export = pathlib.Path(__file__).parent.parent / "contract" / "stage-2-export.json"
+        call("POST", "/_test/import", body=json.loads(export.read_text())["document"])
+        self.opened()
+        self.agrees()
+        self.page.get_by_role("button", name="Look at an earlier day").click()
+        self.page.get_by_label("Day", exact=True).fill("3")
+        self.page.get_by_label("Day", exact=True).press("Enter")
+        expect(self.page.locator("#day-error")).to_contain_text("Day 3 cannot be read")
+        self.is_present()
+        self.agrees()
+        release("crane", "later", day=8)
+        self.tid("dashboard-refresh").click()
+        expect(self.tid("summary-day")).to_have_text("8")
+        self.page.get_by_label("Day", exact=True).fill("6")
+        self.page.get_by_label("Day", exact=True).press("Enter")
+        expect(self.page.locator("#past")).to_contain_text("end of day 6")
+        self.agrees(day=6)
+        self.page.get_by_role("button", name="Day before").click()
+        expect(self.page.locator("#past")).to_contain_text("Day 5 cannot be read")
+        expect(self.page.locator("#past")).to_contain_text("end of day 6")
+        self.agrees(day=6)
+        self.page.get_by_role("button", name="Day after").click()
+        expect(self.page.locator("#past")).to_contain_text("end of day 7")
+        self.agrees(day=7)
+
     def test_what_brings_a_package_in(self):
         reset()
         for name in ("libz", "ring-a"):
