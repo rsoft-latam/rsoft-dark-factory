@@ -83,11 +83,20 @@ export class Past {
   countedDays(deploymentId: string, advisoryId: string, from: number, to: number): CountedDays[] {
     const { scans, settings } = this.history.of(deploymentId);
     const { package: key } = this.advisories.get(advisoryId)!;
-    const changes = [scans, settings, this.advisories.past(advisoryId).terms].flatMap((list) =>
-      list.map(({ day }) => day),
-    );
-    const accepted = this.acceptances.of(deploymentId, advisoryId).map((one) => one.from);
-    const starts = new Set([from, ...changes, ...accepted].filter((day) => from <= day && day <= to));
+    const held = this.#heldThroughout(deploymentId, advisoryId, from, to);
+    if (held === "never") return [];
+    if (held === "always") {
+      const there = this.at(deploymentId, { day: from, cut: ALL });
+      const opened = there.openedDay(there.exposureTo(advisoryId, key)!);
+      return [{ from, to, counted: { ...there.counted(advisoryId, opened), isExploited: false } }];
+    }
+    const starts = new Set([from]);
+    for (const list of [scans, settings, this.advisories.past(advisoryId).terms]) {
+      for (let i = lastPlace(list, to, ALL); i >= 0 && list[i]!.day > from; i--) starts.add(list[i]!.day);
+    }
+    for (const accepted of this.acceptances.of(deploymentId, advisoryId)) {
+      if (from < accepted.from && accepted.from <= to) starts.add(accepted.from);
+    }
     const found: CountedDays[] = [];
     let earlier: Openings | undefined;
     for (const start of [...starts].sort((a, b) => a - b)) {
@@ -108,6 +117,30 @@ export class Past {
       found.push({ from: start, to, counted });
     }
     return found.filter((one) => one.from <= one.to);
+  }
+
+  /** Whether an exposure held on all days between two, with nothing else changing, or on none. */
+  #heldThroughout(deploymentId: string, advisoryId: string, from: number, to: number) {
+    const { scans, settings } = this.history.of(deploymentId);
+    const { package: key } = this.advisories.get(advisoryId)!;
+    const { terms } = this.advisories.past(advisoryId);
+    const place = lastPlace(terms, from, ALL);
+    if (place < 0 || lastPlace(terms, to, ALL) !== place) return "sometimes";
+    let hint = 0;
+    let [holding, others] = [0, 0];
+    for (let i = lastPlace(scans, to, ALL); i >= 0; i--) {
+      const scan = scans[i]!;
+      hint = Math.max(scan.placeOf(key, hint), 0);
+      const { release } = scan.running[hint] ?? {};
+      if (release?.package === key && terms[place]!.coverage.has(release.version)) holding += 1;
+      else others += 1;
+      if (scan.day <= from) break;
+    }
+    if (holding === 0) return "never";
+    const isSetUpAnew = lastPlace(settings, from, ALL) !== lastPlace(settings, to, ALL);
+    const isAccepted = this.acceptances.of(deploymentId, advisoryId).length > 0;
+    const startsLater = lastPlace(scans, from, ALL) < 0;
+    return others > 0 || isSetUpAnew || isAccepted || startsLater ? "sometimes" : "always";
   }
 }
 

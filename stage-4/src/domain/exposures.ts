@@ -22,8 +22,8 @@ export class ExposureBook {
   readonly #byDeployment: Map<string, Exposure[]>;
   /** All of them in one list, until any changes. */
   #all: readonly Exposure[] | null = null;
-  /** The day after which some acceptance in the list is over. */
-  #allRightUntil = 0;
+  /** Those that were accepted when they were put here. */
+  readonly #accepted = new Set<Exposure>();
   readonly #watcher: ExposureWatcher;
 
   /** For the deployments with these ids, given in order. */
@@ -39,15 +39,11 @@ export class ExposureBook {
 
   /** Every open exposure, in deployment order and then advisory order, as it is on the day. */
   all(day: number): readonly Exposure[] {
-    if (!this.#all) {
-      this.#all = ([] as Exposure[]).concat(...this.#byDeployment.values());
-      this.#allRightUntil = this.#all.reduce(
-        (earliest, one) => Math.min(earliest, one.accepted_until ?? earliest),
-        Number.POSITIVE_INFINITY,
-      );
+    this.#all ??= ([] as Exposure[]).concat(...this.#byDeployment.values());
+    for (const one of this.#accepted) {
+      if (one.accepted_until! < day) return this.#all.map((each) => acceptedOn(day, each));
     }
-    if (day <= this.#allRightUntil) return this.#all;
-    return this.#all.map((one) => acceptedOn(day, one));
+    return this.#all;
   }
 
   find(deploymentId: string, advisoryId: string): Exposure | undefined {
@@ -58,22 +54,19 @@ export class ExposureBook {
   add(exposure: Exposure): void {
     const { open, place } = this.#find(exposure.deployment_id, exposure.advisory_id);
     open.splice(place, 0, exposure);
-    this.#all = null;
-    this.#watcher.came(exposure);
+    this.#came(exposure);
   }
 
   remove(exposure: Exposure): void {
     const { open, place } = this.#find(exposure.deployment_id, exposure.advisory_id);
     open.splice(place, 1);
-    this.#all = null;
-    this.#watcher.went(exposure);
+    this.#went(exposure);
   }
 
   /** Puts back an exposure that was open when the state was saved, after all earlier ones. */
   restore(exposure: Exposure): void {
     this.#byDeployment.get(exposure.deployment_id)!.push(exposure);
-    this.#all = null;
-    this.#watcher.came(exposure);
+    this.#came(exposure);
   }
 
   /**
@@ -88,12 +81,17 @@ export class ExposureBook {
     const next: Exposure[] = [];
     for (const exposure of this.#byDeployment.get(deployment.deployment_id)!) {
       const version = keptAt(exposure);
-      if (version === undefined) this.#watcher.went(exposure);
-      else next.push(version === exposure.version ? exposure : { ...exposure, version });
+      if (version === undefined) this.#went(exposure);
+      else if (version === exposure.version) next.push(exposure);
+      else {
+        const moved = { ...exposure, version };
+        if (this.#accepted.delete(exposure)) this.#accepted.add(moved);
+        next.push(moved);
+      }
     }
     for (const exposure of opening) {
       next.push(exposure);
-      this.#watcher.came(exposure);
+      this.#came(exposure);
     }
     if (opening.length > 0) next.sort((a, b) => compareText(a.advisory_id, b.advisory_id));
     this.#byDeployment.set(deployment.deployment_id, next);
@@ -102,10 +100,21 @@ export class ExposureBook {
 
   /** Puts other exposures, in advisory order, in the place of all those of a deployment. */
   replace(deploymentId: string, exposures: readonly Exposure[]): void {
-    for (const exposure of this.of(deploymentId)) this.#watcher.went(exposure);
+    for (const exposure of this.of(deploymentId)) this.#went(exposure);
     this.#byDeployment.set(deploymentId, [...exposures]);
+    for (const exposure of exposures) this.#came(exposure);
+  }
+
+  #came(exposure: Exposure): void {
     this.#all = null;
-    for (const exposure of exposures) this.#watcher.came(exposure);
+    if (exposure.accepted_until !== null) this.#accepted.add(exposure);
+    this.#watcher.came(exposure);
+  }
+
+  #went(exposure: Exposure): void {
+    this.#all = null;
+    this.#accepted.delete(exposure);
+    this.#watcher.went(exposure);
   }
 
   /** The deployment's list, the exposure's place in it, and the exposure if it is open. */
