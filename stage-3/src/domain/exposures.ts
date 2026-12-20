@@ -10,6 +10,16 @@ export function fixByDay(openedDay: number, severity: number): number {
   return openedDay + 180;
 }
 
+function newExposure(
+  { deployment_id }: Deployment,
+  { advisory_id, package: key, severity }: Advisory,
+  version: string,
+  day: number,
+): Exposure {
+  const fix_by = fixByDay(day, severity);
+  return { deployment_id, advisory_id, package: key, version, opened_day: day, fix_by };
+}
+
 /** Told of every exposure that opens or closes. A new version alone is neither. */
 export interface ExposureWatcher {
   opened(exposure: Exposure): void;
@@ -19,7 +29,7 @@ export interface ExposureWatcher {
 /** The open exposures of every deployment. */
 export class ExposureBook {
   /** In deployment order, and each list in advisory order. */
-  readonly #byDeployment: ReadonlyMap<string, Exposure[]>;
+  readonly #byDeployment: Map<string, Exposure[]>;
   /** All of them in one list, until any changes. */
   #all: readonly Exposure[] | null = null;
 
@@ -49,32 +59,39 @@ export class ExposureBook {
     this.#watcher.opened(exposure);
   }
 
-  /** Closes the exposure, if it is open. */
-  close(deployment: Deployment, advisory: Advisory): void {
-    const { open, place, known } = this.#find(deployment, advisory);
-    if (!known) return;
-    open.splice(place, 1);
+  /** Opens an exposure to an advisory that has just been published. */
+  open(deployment: Deployment, advisory: Advisory, version: string, day: number): void {
+    const { open, place } = this.#find(deployment, advisory);
+    const exposure = newExposure(deployment, advisory, version, day);
+    open.splice(place, 0, exposure);
     this.#all = null;
-    this.#watcher.closed(known);
+    this.#watcher.opened(exposure);
   }
 
-  /** The exposure holds, at this version: opens it, or keeps it open from the day it opened. */
-  hold(deployment: Deployment, advisory: Advisory, version: string, day: number): void {
-    const { open, place, known } = this.#find(deployment, advisory);
-    if (known?.version === version) return;
-    const exposure: Exposure = known
-      ? { ...known, version }
-      : {
-          deployment_id: deployment.deployment_id,
-          advisory_id: advisory.advisory_id,
-          package: advisory.package,
-          version,
-          opened_day: day,
-          fix_by: fixByDay(day, advisory.severity),
-        };
-    open.splice(place, known ? 1 : 0, exposure);
+  /**
+   * Goes on from a scan: `keptAt` gives the version at which an open exposure still holds, or
+   * undefined when it closes, and `opening` the advisories that hold now and did not before.
+   */
+  rescan(
+    deployment: Deployment,
+    keptAt: (exposure: Exposure) => string | undefined,
+    opening: readonly { readonly advisory: Advisory; readonly version: string }[],
+    day: number,
+  ): void {
+    const next: Exposure[] = [];
+    for (const exposure of this.#byDeployment.get(deployment.deployment_id)!) {
+      const version = keptAt(exposure);
+      if (version === undefined) this.#watcher.closed(exposure);
+      else next.push(version === exposure.version ? exposure : { ...exposure, version });
+    }
+    for (const { advisory, version } of opening) {
+      const exposure = newExposure(deployment, advisory, version, day);
+      next.push(exposure);
+      this.#watcher.opened(exposure);
+    }
+    if (opening.length > 0) next.sort((a, b) => compareText(a.advisory_id, b.advisory_id));
+    this.#byDeployment.set(deployment.deployment_id, next);
     this.#all = null;
-    if (!known) this.#watcher.opened(exposure);
   }
 
   /** The open exposure of a deployment to an advisory. */

@@ -96,9 +96,9 @@ export class History {
     for (const installed of this.recordOn(deploymentId, day).running) {
       const { package: key, version } = installed.release;
       if (!isWanted(key)) continue;
-      for (const advisory of this.#advisories.ofPackage(key)) {
-        if (advisory.published_day > day || !this.#advisories.covers(advisory, version)) continue;
-        found.push({ deployment_id: deploymentId, advisory_id: advisory.advisory_id, installed });
+      for (const advisory_id of this.#advisories.affecting(key, version)) {
+        if (this.#advisories.get(advisory_id)!.published_day > day) continue;
+        found.push({ deployment_id: deploymentId, advisory_id, installed });
       }
     }
     return found.sort((a, b) => compareText(a.advisory_id, b.advisory_id));

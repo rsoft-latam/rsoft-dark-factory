@@ -94,8 +94,8 @@ export class Fleet {
     this.advisories.add(advisory);
     for (const deployment of this.deployments.values()) {
       const version = deployment.packages.get(advisory.package);
-      if (version !== undefined) {
-        this.#judge(deployment, advisory, version, advisory.published_day);
+      if (version !== undefined && this.advisories.covers(advisory, version)) {
+        this.exposures.open(deployment, advisory, version, advisory.published_day);
       }
     }
   }
@@ -105,22 +105,24 @@ export class Fleet {
     const before = deployment.packages;
     setRunning(deployment, running, day);
     const after = deployment.packages;
-    for (const name of new Set([...before.keys(), ...after.keys()])) {
-      const version = after.get(name);
-      if (version === before.get(name)) continue;
-      for (const advisory of this.advisories.ofPackage(name)) {
-        this.#judge(deployment, advisory, version, day);
+    /** What holds for each package whose version is another one now. */
+    const holding = new Map<PackageKey, ReadonlySet<string>>();
+    const opening: { advisory: Advisory; version: string }[] = [];
+    for (const [key, version] of after) {
+      const earlier = before.get(key);
+      if (version === earlier) continue;
+      const ids = this.advisories.affecting(key, version);
+      const idsBefore = this.advisories.affecting(key, earlier);
+      holding.set(key, ids);
+      for (const id of ids) {
+        if (!idsBefore.has(id)) opening.push({ advisory: this.advisories.get(id)!, version });
       }
     }
-  }
-
-  /** Opens, keeps or closes an exposure now that the deployment runs this version, or none. */
-  #judge(deployment: Deployment, advisory: Advisory, version: string | undefined, day: number) {
-    if (version !== undefined && this.advisories.covers(advisory, version)) {
-      this.exposures.hold(deployment, advisory, version, day);
-    } else {
-      this.exposures.close(deployment, advisory);
-    }
+    const keptAt = ({ advisory_id, package: key }: Exposure) => {
+      const ids = holding.get(key);
+      return !ids || ids.has(advisory_id) ? after.get(key) : undefined;
+    };
+    this.exposures.rescan(deployment, keptAt, opening, day);
   }
 }
 
