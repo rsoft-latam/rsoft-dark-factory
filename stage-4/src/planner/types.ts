@@ -45,7 +45,8 @@ export interface Upgrade { deployment_id: string; package: PackageKey; version: 
 export interface PastPlan { day: number; slots: number; upgrades: readonly Upgrade[] }
 export interface PlanInput {
   day: number; slots: number;
-  /** The same object for as long as nothing but the day, the slots and the past plans changes. */
+  /** The same object for as long as nothing changes but the day, the slots, the past plans and the
+   * scans of days gone by: a late one that leaves what runs today as it is keeps the object. */
   state: object;
   /** Per package, oldest version first. */
   releases: ReadonlyMap<PackageKey, readonly PlanRelease[]>;

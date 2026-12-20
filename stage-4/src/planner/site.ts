@@ -80,6 +80,12 @@ export class Site {
   ): Move[] | null {
     const { ties } = this.profile;
     if (!this.profile.hasAll(index, to)) return null;
+    if (this.count === 0 && this.profile.singles(index).includes(to)) {
+      const alone = [{ shelf: this.shelves[index]!, to }];
+      return afford(alone) ? alone : null;
+    }
+    // Most questions end here: many deployments run the same and share the answers.
+    if (this.profile.fitting[index]![to] === 0 || (this.count === 0 && most === 1)) return null;
     for (const tie of ties[index]!) {
       if (this.moved[tie.other] !== -1 && !suits(tie, to, this.moved[tie.other]!)) return null;
     }
@@ -103,7 +109,6 @@ export class Site {
       }
       if (mustMove.size === 0) return moves;
       if (made.length + mustMove.size > most) return null;
-      if (made.length === 1 && this.profile.fitting[index]![to] === 0) return null;
       effort.left -= 1;
       if (effort.left <= 0) return null;
       let next = -1;
