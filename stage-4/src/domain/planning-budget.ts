@@ -4,8 +4,8 @@ const PLAN_MS = 400;
 /**
  * How long the service may go on making long plans while requests wait. Requests are handled
  * one after another, so the last of many sent together waits for all the others, and it too must
- * be answered within a second. A client that sends one request at a time never uses the budget
- * up: nothing waits, so it is renewed before every request.
+ * be answered within a second. For a client that sends one request at a time nothing waits, so the
+ * budget is normally renewed before every request.
  */
 const BUDGET_MS = 100;
 
