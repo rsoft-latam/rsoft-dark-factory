@@ -1,11 +1,11 @@
 /** The day's plan: asks a planner within the time there is, and holds its answer to the rules. */
 import { startingPlan } from "../planner/starting.ts";
-import type { PlanInput } from "../planner/types.ts";
+import type { PastPlan, PlanInput } from "../planner/types.ts";
 import type { Fleet } from "./fleet.ts";
-import type { Upgrade, UpgradeGroup } from "./model.ts";
+import type { Plan, Upgrade, UpgradeGroup } from "./model.ts";
 import { brokenOnAnyDay, notADay } from "./plan-rules.ts";
 import { PlanningBudget } from "./planning-budget.ts";
-import { groupUpgrades } from "./upgrade-groups.ts";
+import { groupUpgrades, ungroupUpgrades } from "./upgrade-groups.ts";
 
 export type Planner = (input: PlanInput) => readonly Upgrade[];
 
@@ -80,9 +80,23 @@ function planInput(fleet: Fleet, day: number, slots: number): PlanInput {
     slots,
     state: fleet.state,
     releases: fleet.catalog.byPackage,
-    advisories: fleet.advisories.byId,
+    advisories: fleet.advisories.inForce,
     deployments: fleet.deployments,
-    exposures: fleet.exposures.all(),
-    pastPlans: Array.from(fleet.plans.values(), ({ day, slots }) => ({ day, slots })),
+    exposures: fleet.exposures.all(day),
+    pastPlans: Array.from(fleet.plans.values(), pastPlan),
   };
+}
+
+/** The plans as the planner sees them, kept because most of them are old. */
+const pastPlans = new WeakMap<Plan, PastPlan>();
+
+function pastPlan(plan: Plan): PastPlan {
+  let past = pastPlans.get(plan);
+  if (!past) {
+    const { day, slots, groups } = plan;
+    let upgrades: Upgrade[] | null = null;
+    past = { day, slots, get upgrades() { return (upgrades ??= ungroupUpgrades(groups)); } };
+    pastPlans.set(plan, past);
+  }
+  return past;
 }

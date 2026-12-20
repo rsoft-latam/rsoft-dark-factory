@@ -1,12 +1,13 @@
 /**
- * The fleet's open exposures added up by fix-by day, kept in step with every change. The summary
- * of any day from now on follows from these sums, however many exposures are open.
+ * The open exposures added up by fix-by day and by the last day of their acceptance. The summary
+ * of a day follows from these sums, however many exposures are open.
  */
-import type { Advisory, Exposure } from "./model.ts";
 
-/** The exposures with one fix-by day. The weight is that of a day on which none is overdue. */
+/** Exposures with one fix-by day. The weight is that of a day on which they are just open. */
 export interface DueSum {
   readonly fix_by: number;
+  /** They are accepted up to this day, or not at all. */
+  readonly accepted_until: number | null;
   readonly count: number;
   readonly exploited: number;
   readonly weight: number;
@@ -20,31 +21,45 @@ export interface Summary {
   readonly risk: number;
 }
 
+/** What one exposure adds to the sums. */
+export interface Counted {
+  readonly fix_by: number;
+  readonly accepted_until: number | null;
+  readonly criticality: number;
+  readonly severity: number;
+  readonly isExploited: boolean;
+}
+
 const EXPLOITED_FACTOR = 10;
 const OVERDUE_FACTOR = 5;
 
 export class RiskSums {
-  readonly #byFixBy = new Map<number, DueSum>();
+  readonly #byDue = new Map<string, DueSum>();
   #rows: readonly DueSum[] | null = null;
 
-  /** Counts an open exposure in (`1`) or out (`-1`), at the weight it has at this moment. */
-  count(sign: 1 | -1, exposure: Exposure, advisory: Advisory, criticality: number): void {
-    const isExploited = advisory.exploited_day !== null;
-    const weight = criticality * advisory.severity * (isExploited ? EXPLOITED_FACTOR : 1);
-    const { fix_by } = exposure;
-    const before = this.#byFixBy.get(fix_by) ?? { fix_by, count: 0, exploited: 0, weight: 0 };
-    const count = before.count + sign;
-    if (count === 0) this.#byFixBy.delete(fix_by);
+  /** Counts an exposure in (`1`) or out (`-1`). */
+  count(sign: 1 | -1, one: Counted): void {
+    const { fix_by, accepted_until, isExploited } = one;
+    const key = `${fix_by}/${accepted_until}`;
+    const before = this.#byDue.get(key);
+    const count = (before?.count ?? 0) + sign;
+    if (count === 0) this.#byDue.delete(key);
     else {
-      const exploited = before.exploited + (isExploited ? sign : 0);
-      this.#byFixBy.set(fix_by, { fix_by, count, exploited, weight: before.weight + sign * weight });
+      const weight = one.criticality * one.severity * (isExploited ? EXPLOITED_FACTOR : 1);
+      this.#byDue.set(key, {
+        fix_by,
+        accepted_until,
+        count,
+        exploited: (before?.exploited ?? 0) + (isExploited ? sign : 0),
+        weight: (before?.weight ?? 0) + sign * weight,
+      });
     }
     this.#rows = null;
   }
 
   /** The sums as they are now. The same list until they change; later changes leave it alone. */
   rows(): readonly DueSum[] {
-    this.#rows ??= [...this.#byFixBy.values()];
+    this.#rows ??= [...this.#byDue.values()];
     return this.#rows;
   }
 }
@@ -52,12 +67,24 @@ export class RiskSums {
 /** The summary of a day on which these exposures are open (section 11). */
 export function summaryOn(day: number, rows: readonly DueSum[]): Summary {
   let [open_exposures, overdue, exploited_open, risk] = [0, 0, 0, 0];
-  for (const { fix_by, count, exploited, weight } of rows) {
-    const isOverdue = day > fix_by;
+  for (const { fix_by, accepted_until, count, exploited, weight } of rows) {
     open_exposures += count;
     exploited_open += exploited;
+    if (accepted_until !== null && accepted_until >= day) continue;
+    const isOverdue = day > fix_by;
     if (isOverdue) overdue += count;
     risk += weight * (isOverdue ? OVERDUE_FACTOR : 1);
   }
   return { day, open_exposures, overdue, exploited_open, risk };
+}
+
+/** One summary with another added to it, or taken away. Both are of the same day. */
+export function addSummary(one: Summary, sign: 1 | -1, other: Summary): Summary {
+  return {
+    day: one.day,
+    open_exposures: one.open_exposures + sign * other.open_exposures,
+    overdue: one.overdue + sign * other.overdue,
+    exploited_open: one.exploited_open + sign * other.exploited_open,
+    risk: one.risk + sign * other.risk,
+  };
 }

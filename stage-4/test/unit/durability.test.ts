@@ -18,7 +18,7 @@ function lived(folder?: string): Service {
   scan(service, "d2", 2, { "plain/libz": "1.1.0" });
   scan(service, "d1", 3, { "plain/libz": "1.1.0" });
   send(service, { type: "change", deployment_id: "d2", windows: [5, 0], day: 4 });
-  send(service, { type: "exploited", advisory_id: "A1", day: 5 });
+  send(service, { type: "exploited", advisory_id: "A1", since: 5, day: 5 });
   send(service, { type: "token", caller: { role: "feed" }, token: "feed-\ud83d\ude00", day: 5 });
   send(service, planOfDay7, "the-plan");
   return service;
@@ -38,7 +38,7 @@ test("a service that starts again continues where the last answer left it", () =
 
 test("a last line cut short is dropped, and the journal goes on after it", () => {
   const folder = temporaryFolder();
-  const file = join(folder, "journal-3.ndjson");
+  const file = join(folder, "journal-4.ndjson");
   const before = lived(folder).export().toString();
   appendFileSync(file, '{"caller":"ops","key":"half"');
   const second = startService(folder);
@@ -67,7 +67,7 @@ test("an import of anything else is refused and changes nothing", () => {
   const document = JSON.parse(before);
   const edited = { ...document, state: document.state.replace("A1", "A2") };
   const foreign = [null, [], {}, "x", 5, edited, { ...document, more: 1 },
-    { ...document, format: "exposure-state/4" }, { seal: document.seal, state: document.state }];
+    { ...document, format: "exposure-state/5" }, { seal: document.seal, state: document.state }];
   for (const one of foreign) {
     assert.throws(() => service.import(one), { code: "validation_failed" });
   }

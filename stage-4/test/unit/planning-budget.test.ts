@@ -62,12 +62,12 @@ test("the fleet's state is another object after every change but plans and token
   const changed = (what: () => unknown) => { what(); const { size } = seen; return seen.add(service.fleet.state).size > size; };
   assert.ok(changed(() => release(service, "1.0.0")));
   assert.ok(changed(() => advise(service, "A1", 0)));
-  assert.ok(changed(() => send(service, { type: "exploited", advisory_id: "A1", day: 0 })));
+  assert.ok(changed(() => send(service, { type: "exploited", advisory_id: "A1", since: 0, day: 0 })));
   assert.ok(changed(() => scan(service, "d1", 0, { "plain/libz": "1.0.0" })));
   assert.ok(changed(() => send(service, { type: "change", deployment_id: "d1", windows: [1], day: 0 })));
-  const exposures = service.fleet.exposures.all();
+  const exposures = service.fleet.exposures.all(service.fleet.day);
   assert.ok(!changed(() => send(service, { type: "plan", slots: 1, day: 0 })));
   assert.ok(!changed(() => send(service, { type: "token", caller: { role: "feed" }, token: "n", day: 1 })));
-  assert.equal(service.fleet.exposures.all(), exposures);
+  assert.equal(service.fleet.exposures.all(service.fleet.day), exposures);
   assert.ok(changed(() => service.import(JSON.parse(service.export().toString()))));
 });

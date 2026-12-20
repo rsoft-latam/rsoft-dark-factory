@@ -1,3 +1,4 @@
+import { ALL } from "../../src/domain/moments.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { listExposures, summarize } from "../../src/domain/queries.ts";
@@ -37,7 +38,7 @@ test("the fix-by day follows the severity at its edges", () => {
   const severities = [100, 90, 89, 70, 69, 40, 39, 0];
   severities.forEach((severity, i) => advise(service, `A${i}`, 10, { severity }));
   assert.deepEqual(
-    service.fleet.exposures.all().map((one) => one.fix_by - 10),
+    service.fleet.exposures.all(service.fleet.day).map((one) => one.fix_by - 10),
     [7, 7, 30, 30, 90, 90, 180, 180],
   );
 });
@@ -46,13 +47,13 @@ test("the summary weighs exploited and overdue exposures, overdue from the day a
   const service = published();
   advise(service, "A1", 0, { severity: 90 });
   scan(service, "d1", 0, { "plain/libz": "1.0.0" });
-  assert.equal(summarize(service.fleet, service.fleet.day).risk, 3 * 90);
-  send(service, { type: "exploited", advisory_id: "A1", day: 7 });
-  assert.deepEqual(summarize(service.fleet, service.fleet.day), {
+  assert.equal(summarize(service.fleet, { day: service.fleet.day, cut: ALL }).risk, 3 * 90);
+  send(service, { type: "exploited", advisory_id: "A1", since: 7, day: 7 });
+  assert.deepEqual(summarize(service.fleet, { day: service.fleet.day, cut: ALL }), {
     day: 7, open_exposures: 1, overdue: 0, exploited_open: 1, risk: 3 * 90 * 10,
   });
   send(service, { type: "change", deployment_id: "d1", criticality: 5, day: 8 });
-  assert.deepEqual(summarize(service.fleet, service.fleet.day), {
+  assert.deepEqual(summarize(service.fleet, { day: service.fleet.day, cut: ALL }), {
     day: 8, open_exposures: 1, overdue: 1, exploited_open: 1, risk: 5 * 90 * 10 * 5,
   });
   assert.deepEqual(open(service), ["d1 A1 1.0.0 0 7"]);
@@ -64,7 +65,7 @@ test("pages continue after any pair of ids, also one that is not listed", () => 
   for (const id of ["d1", "d2"]) scan(service, id, 0, { "plain/libz": "1.0.0" });
   const page = (limit: number, after: [string, string] | null) => {
     const listed = listExposures(service.fleet, {
-      deploymentIds: ["d1", "d2"], limit, ecosystem: null, day: service.fleet.day,
+      deploymentIds: ["d1", "d2"], limit, ecosystem: null, view: { day: service.fleet.day, cut: ALL },
       after: after && { deployment_id: after[0], advisory_id: after[1] },
     });
     return [listed.exposures.map((one: any) => `${one.deployment_id}/${one.advisory_id}`), listed.has_more];

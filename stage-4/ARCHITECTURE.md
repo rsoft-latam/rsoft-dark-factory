@@ -8,8 +8,8 @@ point downwards in this list, never up.
 | `src/main.ts` | Reads the environment and starts the service. |
 | `src/http/` | The interface to other programs. `server.ts` sends and receives, `app.ts` takes a request through the checks in the order of spec §4, `routes.ts` lists every endpoint with its callers, `bodies.ts`, `queries.ts` and `fields.ts` validate input. No rule of the domain is here. |
 | `src/service/service.ts` | One request at a time: repeated key, decision, journal, change. Also reset, export and import. |
-| `src/storage/` | `journal.ts` is the file that survives a kill, `snapshot.ts` turns the whole state into rows and back, `document.ts` seals them as the export, `stage-one.ts` and `stage-two.ts` read what the earlier services exported. |
-| `src/domain/` | The rules. `decide.ts` says whether a command is allowed and what it changes, `effects.ts` makes the change, `exposures.ts` opens and closes exposures and weighs them, `plan-rules.ts` checks rule 3, `requirements.ts` knows which requirements hold and what brings a package in, `history.ts` shows earlier days, `risk-sums.ts` adds up the summary, `upgrade-groups.ts` keeps the upgrades that share a slot together, `ledger.ts` remembers completed requests. |
+| `src/storage/` | `journal.ts` is the file that survives a kill, `snapshot.ts` turns the whole state into rows and back, `document.ts` seals them as the export, `stage-one.ts`, `stage-two.ts` and `stage-three.ts` read what the earlier services exported, each turning it into a document of the next stage. |
+| `src/domain/` | The rules. `decide.ts` says whether a command is allowed and what it changes, `effects.ts` makes the change, `exposures.ts` opens and closes exposures and weighs them, `plan-rules.ts` checks rule 3, `requirements.ts` knows which requirements hold and what brings a package in, `moments.ts` orders requests, `history.ts` keeps what ran when, `advisories.ts` what each advisory said when, `past.ts` works out earlier exposures, `risk-sums.ts` and `day-sums.ts` add up the summaries, `upgrade-groups.ts` keeps the upgrades that share a slot together, `ledger.ts` remembers completed requests. |
 | `src/planner/` | Chooses the day's upgrades. A pure function of `PlanInput` (`types.ts`); `starting.ts` is the policy of spec §14. |
 | `src/versions/` | A file for each ecosystem, used by the domain and the planner. |
 | `src/dashboard/` | The page for the operations team. It reads the same HTTP API as everybody else. |
@@ -24,24 +24,40 @@ of one version have equal keys, and no other code knows how an ecosystem orders 
 catalog finds a release by key. Rules and the planner use versions as they were released; only a
 deployment's `running` list also keeps what the scan wrote, and answers show that.
 
+## Moments
+
+Accepted requests are ordered by day, and those of one day by when they were accepted. This order
+is a `Moment`: the day, and the place among all accepted requests (`domain/moments.ts`). A late scan
+has an early day and a late place. Scans and the terms of an advisory are kept in lists in this
+order, and nothing is ever taken out of them.
+
+What was known at the end of a day `known` is everything with a place before the first request of
+a later day. That place is called the `cut`, and a `View` is a day together with a cut.
+
 ## Reading the past
 
-`domain/history.ts` keeps a record of each deployment for every scan and change. Those are the
-same objects the answers for retries refer to, so they cost little. An exposure of an earlier day
-is worked out when somebody asks: the record of that day says what ran, the advisories say what
-was affected, and walking back through the versions gives the day it opened. Closed exposures are
-therefore not stored.
+`domain/past.ts` works out the exposures of any view when somebody asks. The last scan of that day
+before the cut says what ran, and the advisories say what they covered then. Going back through the
+scans and the advisory's terms, whichever changed last, gives the day an exposure opened. Closed
+exposures are therefore not stored.
 
-The summary comes from sums by fix-by day (`domain/risk-sums.ts`), which change with every exposure
-that opens or closes. When a day ends, its sums are noted. They also give the summary of later days
-on which nothing happened.
+The exposures that are open now are kept in step with every change (`domain/exposures.ts`), because
+plans and most reads need them.
+
+Summaries come from sums by fix-by day (`domain/risk-sums.ts`). When a day ends, its sums are kept
+(`domain/day-sums.ts`). Two things can change an earlier day later: a late scan, and a flag that
+says since when an advisory has been exploited. Both are kept as corrections with the place of
+their request, so a view takes the corrections before its cut and no history is copied. A late scan
+changes at most the last 14 days. Its correction is the difference between the deployment's
+summaries of those days with and without the scan.
 
 ## State from earlier stages
 
-A document of stage 1 is turned into one of stage 2, and one of stage 2 into the rows of this
-stage. Those services kept no history, so the past begins on the last day of the document, with
-the opening days of the exposures that were open then. Answers given by the stage-1 service are
-marked, and are repeated without ecosystems, as they were.
+Documents go from stage to stage until they are one of this stage. The services of stages 1 and 2
+kept no history, so the past begins on the last day of their document, with the opening days of the
+exposures that were open then. A stage-3 document brings its history. In all cases no scan may be
+dated before the last day of the document, and `known` starts there. Answers given by the stage-1
+service are marked, and are repeated without ecosystems, as they were.
 
 ## The life of a change
 

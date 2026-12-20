@@ -1,156 +1,126 @@
 /**
- * The fleet at the end of earlier days. What a deployment ran and how it was set up is kept for
- * every scan and change. Which exposures were open then, and since when, follows from that and
- * from the advisories, so closed exposures are not kept.
+ * What every deployment has run and how it was set up, by moment. Nothing is taken away from it:
+ * a late scan goes to its place among the others, marked with when it was accepted.
  */
 import type { PackageKey } from "../versions/index.ts";
-import type { Advisories } from "./advisories.ts";
-import type { DeploymentRecord, Exposure, Installed } from "./model.ts";
+import type { DeploymentRecord, Installed } from "./model.ts";
+import { ALL, insertMoment, lastPlace } from "./moments.ts";
+import type { Moment } from "./moments.ts";
 import { compareText, lowerBound } from "./order.ts";
-import { fixByDay } from "./exposures.ts";
-import type { DueSum } from "./risk-sums.ts";
 
-/** Something that has been so from a day on. */
-export interface Since<Value> {
-  readonly day: number;
-  readonly value: Value;
-}
-
-/** An exposure that was open on a past day, before the day it opened on is worked out. */
-export interface PastExposure {
+/** A scan: what ran from its day on. */
+export class Scan implements Moment {
   readonly deployment_id: string;
-  readonly advisory_id: string;
-  readonly installed: Installed;
+  readonly day: number;
+  readonly seq: number;
+  /** The highest accepted day when it was accepted. */
+  readonly received: number;
+  /** In package order. */
+  readonly running: readonly Installed[];
+  #packages: ReadonlyMap<PackageKey, string> | null = null;
+
+  constructor(
+    deploymentId: string,
+    { day, seq }: Moment,
+    received: number,
+    running: readonly Installed[],
+  ) {
+    this.deployment_id = deploymentId;
+    this.day = day;
+    this.seq = seq;
+    this.received = received;
+    this.running = running;
+  }
+
+  /** Released versions by package, in package order. */
+  get packages(): ReadonlyMap<PackageKey, string> {
+    this.#packages ??= packagesOf(this.running);
+    return this.#packages;
+  }
+
+  /** The released version of a package. `hint` is where it stands in another scan. */
+  versionOf(key: PackageKey, hint: number): string | undefined {
+    const there = this.running[hint];
+    if (there?.release.package === key) return there.release.version;
+    const place = lowerBound(this.running, key, (one, wanted) =>
+      compareText(one.release.package, wanted),
+    );
+    const found = this.running[place]?.release;
+    return found?.package === key ? found.version : undefined;
+  }
 }
 
-/** What one deployment has run and how it was set up, oldest first. */
-interface Timeline {
-  readonly records: Since<DeploymentRecord>[];
-  /** The released version of each package; null from the day it stopped running. */
-  readonly versions: Map<PackageKey, Since<string | null>[]>;
-  /** How many packages run now. */
-  running: number;
+/** How a deployment is set up from a moment on. */
+export interface Settings extends Moment {
+  readonly deployment_id: string;
+  readonly criticality: number;
+  readonly windows: readonly number[];
+}
+
+export interface Timeline {
+  readonly scans: Scan[];
+  /** The same scans in the order they were accepted. */
+  readonly accepted: Scan[];
+  readonly settings: Settings[];
 }
 
 export class History {
   /** The first day that can be read: later than 0 after taking over an older service's state. */
   readonly firstDay: number;
-  /** Every record an answer or a day refers to, and what was noted when. Both only grow. */
+  /**
+   * What was known can be read from this day on, and no scan may be dated before it: the highest
+   * day of the document of an older service, or 0.
+   */
+  readonly knownFrom: number;
+  /** Everything below only grows, in the order it was accepted. */
+  readonly lists: (readonly Installed[])[] = [];
   readonly records: DeploymentRecord[] = [];
-  readonly noted: Since<DeploymentRecord>[] = [];
-  readonly #advisories: Advisories;
+  readonly scans: Scan[] = [];
+  readonly settings: Settings[] = [];
+  /** The first request of each day that was the highest one. */
+  readonly dayStarts: Moment[] = [];
   readonly #timelines = new Map<string, Timeline>();
-  /** The opening day of exposures that were open already when the history begins. */
-  readonly #openedBefore = new Map<string, Map<string, number>>();
-  readonly #sums: Since<readonly DueSum[]>[] = [];
 
-  constructor(firstDay: number, advisories: Advisories) {
+  constructor(firstDay: number, knownFrom: number) {
     this.firstDay = firstDay;
-    this.#advisories = advisories;
+    this.knownFrom = knownFrom;
   }
 
-  /** Notes how a deployment is from this day on. The record is one of `records`. */
-  noteDeployment(record: DeploymentRecord, day: number): void {
-    let timeline = this.#timelines.get(record.deployment_id);
-    if (!timeline) {
-      timeline = { records: [], versions: new Map(), running: 0 };
-      this.#timelines.set(record.deployment_id, timeline);
-    }
-    const { records, versions } = timeline;
-    const isSameScan = records.at(-1)?.value.running === record.running;
-    const noted = { day, value: record };
-    records.push(noted);
-    this.noted.push(noted);
-    if (isSameScan) return;
-
-    /** Those that ran before and still run. When these are all, none has stopped. */
-    let stayed = 0;
-    for (const { release } of record.running) {
-      const known = versions.get(release.package);
-      const before = known?.at(-1)!.value ?? null;
-      if (before !== null) stayed += 1;
-      if (before === release.version) continue;
-      if (known) known.push({ day, value: release.version });
-      else versions.set(release.package, [{ day, value: release.version }]);
-    }
-    if (stayed < timeline.running) {
-      const running = new Set(record.running.map(({ release }) => release.package));
-      for (const [key, known] of versions) {
-        if (!running.has(key) && known.at(-1)!.value !== null) known.push({ day, value: null });
-      }
-    }
-    timeline.running = record.running.length;
+  addScan(scan: Scan): void {
+    this.scans.push(scan);
+    const { scans, accepted } = this.of(scan.deployment_id);
+    insertMoment(scans, scan);
+    accepted.push(scan);
   }
 
-  noteOpenedBefore(deploymentId: string, advisoryId: string, openedDay: number): void {
-    let opened = this.#openedBefore.get(deploymentId);
-    if (!opened) this.#openedBefore.set(deploymentId, (opened = new Map()));
-    opened.set(advisoryId, openedDay);
+  addSettings(settings: Settings): void {
+    this.settings.push(settings);
+    this.of(settings.deployment_id).settings.push(settings);
   }
 
-  /** Notes the sums at the end of a day. They hold until the next day that is noted. */
-  noteSums(day: number, rows: readonly DueSum[]): void {
-    this.#sums.push({ day, value: rows });
+  of(deploymentId: string): Timeline {
+    let timeline = this.#timelines.get(deploymentId);
+    if (!timeline) this.#timelines.set(deploymentId, (timeline = { scans: [], accepted: [], settings: [] }));
+    return timeline;
   }
 
-  /** The sums at the end of a day before the present one. */
-  sumsOn(day: number): readonly DueSum[] {
-    return at(this.#sums, day) ?? [];
+  /** The place of the first request that was not yet accepted at the end of day `known`. */
+  cutAfter(known: number): number {
+    const place = lowerBound(this.dayStarts, known + 1, (one, wanted) => one.day - wanted);
+    return this.dayStarts[place]?.seq ?? ALL;
   }
 
-  /** The deployment's record at the end of the day. */
-  recordOn(deploymentId: string, day: number): DeploymentRecord {
-    return at(this.#timelines.get(deploymentId)!.records, day)!;
+  scanOn(deploymentId: string, day: number, cut: number): Scan | undefined {
+    const { scans } = this.of(deploymentId);
+    return scans[lastPlace(scans, day, cut)];
   }
 
-  /** The deployment's exposures at the end of the day, in advisory order. */
-  exposuresOn(
-    deploymentId: string,
-    day: number,
-    isWanted: (key: PackageKey) => boolean,
-  ): PastExposure[] {
-    const found: PastExposure[] = [];
-    for (const installed of this.recordOn(deploymentId, day).running) {
-      const { package: key, version } = installed.release;
-      if (!isWanted(key)) continue;
-      for (const advisory_id of this.#advisories.affecting(key, version)) {
-        if (this.#advisories.get(advisory_id)!.published_day > day) continue;
-        found.push({ deployment_id: deploymentId, advisory_id, installed });
-      }
-    }
-    return found.sort((a, b) => compareText(a.advisory_id, b.advisory_id));
-  }
-
-  /** The whole exposure: it opened when the advisory came, or with the first scan that fits. */
-  complete({ deployment_id, advisory_id, installed }: PastExposure, day: number): Exposure {
-    const advisory = this.#advisories.get(advisory_id)!;
-    const { package: key, version } = installed.release;
-    const versions = this.#timelines.get(deployment_id)!.versions.get(key)!;
-    let first = lowerBound(versions, day + 1, (one, wanted) => one.day - wanted) - 1;
-    while (first > 0 && versions[first]!.day > advisory.published_day) {
-      const earlier = versions[first - 1]!.value;
-      if (earlier === null || !this.#advisories.covers(advisory, earlier)) break;
-      first -= 1;
-    }
-    const before = first === 0 ? this.#openedBefore.get(deployment_id)?.get(advisory_id) : undefined;
-    const opened_day = before ?? Math.max(versions[first]!.day, advisory.published_day);
-    const fix_by = fixByDay(opened_day, advisory.severity);
-    return { deployment_id, advisory_id, package: key, version, opened_day, fix_by };
-  }
-
-  /** The exposures of `noteOpenedBefore`, for the snapshot. */
-  *notedOpenings(): Generator<[deploymentId: string, advisoryId: string, openedDay: number]> {
-    for (const [id, opened] of this.#openedBefore) {
-      for (const [advisoryId, day] of opened) yield [id, advisoryId, day];
-    }
-  }
-
-  notedSums(): readonly Since<readonly DueSum[]>[] {
-    return this.#sums;
+  settingsOn(deploymentId: string, day: number): Settings {
+    const { settings } = this.of(deploymentId);
+    return settings[lastPlace(settings, day, ALL)]!;
   }
 }
 
-/** The value at the end of the day, in a list that is in day order. */
-function at<Value>(list: readonly Since<Value>[], day: number): Value | undefined {
-  return list[lowerBound(list, day + 1, (one, wanted) => one.day - wanted) - 1]?.value;
+export function packagesOf(running: readonly Installed[]): Map<PackageKey, string> {
+  return new Map(running.map(({ release }) => [release.package, release.version]));
 }

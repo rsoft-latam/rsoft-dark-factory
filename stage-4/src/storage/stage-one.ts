@@ -3,7 +3,7 @@
  * came with stage 2: every package is in `plain`, nothing is yanked and no deployment is frozen.
  */
 import { packageKey } from "../versions/index.ts";
-import type { Advisory } from "../domain/model.ts";
+import type { StageThreeAdvisory } from "./stage-three.ts";
 import type { StageTwoAnswerRow, StageTwoSaved } from "./stage-two.ts";
 
 export const STAGE_ONE_FORMAT = "exposure-state/1";
@@ -28,7 +28,7 @@ export function fromStageOne(saved: StageOneSaved): StageTwoSaved {
     ...saved,
     releases: saved.releases.map(([name, version, day]) => [inPlain(name), version, day, false]),
     deployments: saved.deployments.map((row) => [...row, []]),
-    advisories: saved.advisories.map((one): Advisory => ({ ...one, package: inPlain(one.package) })),
+    advisories: saved.advisories.map((one): StageThreeAdvisory => ({ ...one, package: inPlain(one.package) })),
     plans: saved.plans.map(([day, slots, upgrades]) => [day, slots, groupsOf(upgrades)]),
     completed: saved.completed.map(([caller, key, request, answer]) => [
       caller, key, request, answerRow(answer),

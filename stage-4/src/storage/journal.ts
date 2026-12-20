@@ -19,7 +19,7 @@ export class Journal {
 
   constructor(folder: string) {
     mkdirSync(folder, { recursive: true });
-    this.#path = join(folder, "journal-3.ndjson");
+    this.#path = join(folder, "journal-4.ndjson");
   }
 
   /** The complete lines, oldest first; none for a new journal. Later lines go after them. */

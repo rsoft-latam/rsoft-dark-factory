@@ -2,7 +2,7 @@
 import type { Caller } from "../domain/callers.ts";
 import type { Command } from "../domain/commands.ts";
 import type { Requirement } from "../domain/model.ts";
-import type { Setup } from "../service/service.ts";
+import type { Service, Setup } from "../service/service.ts";
 import { compareVersions, ecosystemOf, packageKey } from "../versions/index.ts";
 import type { Ecosystem, PackageKey, Range } from "../versions/index.ts";
 import {
@@ -66,21 +66,49 @@ export function readAdvisory(body: unknown): Command {
     ["ecosystem"],
   );
   const key = packageOf(fields);
-  const ranges = list(fields["ranges"], "ranges", (one) => range(one, ecosystemOf(key)));
-  if (ranges.length < 1 || ranges.length > 10) throw invalid("ranges must hold 1 to 10 ranges");
   return {
     type: "advisory",
     advisory_id: id(fields["advisory_id"], "advisory_id"),
     package: key,
-    ranges,
-    severity: integer(fields["severity"], "severity", 0, 100),
+    ranges: ranges(fields["ranges"], ecosystemOf(key)),
+    severity: severity(fields["severity"]),
     likelihood: integer(fields["likelihood"], "likelihood", 0, 1000),
     day: day(fields),
   };
 }
 
 export function readExploited(body: unknown, advisoryId: string): Command {
-  return { type: "exploited", advisory_id: advisoryId, day: day(object(body, ["day"])) };
+  const fields = object(body, ["day"], ["since"]);
+  const today = day(fields);
+  const since = "since" in fields ? integer(fields["since"], "since", 0, today) : today;
+  return { type: "exploited", advisory_id: advisoryId, since, day: today };
+}
+
+export function readAmendment(body: unknown, advisoryId: string, service: Service): Command {
+  const fields = object(body, ["day"], ["ranges", "severity"]);
+  const key = service.fleet.advisories.get(advisoryId)!.package;
+  const changed: { ranges?: readonly Range[]; severity?: number } = {};
+  if ("ranges" in fields) changed.ranges = ranges(fields["ranges"], ecosystemOf(key));
+  if ("severity" in fields) changed.severity = severity(fields["severity"]);
+  if (Object.keys(changed).length === 0) throw invalid("ranges or severity is missing");
+  return { type: "amendment", advisory_id: advisoryId, ...changed, day: day(fields) };
+}
+
+export function readWithdrawal(body: unknown, advisoryId: string): Command {
+  return { type: "withdrawal", advisory_id: advisoryId, day: day(object(body, ["day"])) };
+}
+
+export function readAcceptance(body: unknown, caller: Caller): Command {
+  const fields = object(body, ["deployment_id", "advisory_id", "until", "day"]);
+  const today = day(fields);
+  return {
+    type: "acceptance",
+    deployment_id: id(fields["deployment_id"], "deployment_id"),
+    advisory_id: id(fields["advisory_id"], "advisory_id"),
+    until: integer(fields["until"], "until", today),
+    day: today,
+    by: caller,
+  };
 }
 
 export function readScan(body: unknown, deploymentId: string): Command {
@@ -142,6 +170,16 @@ function renewedCaller(role: unknown, teamId: unknown, given: string[]): Caller 
 function packageVersion(fields: Readonly<Record<string, unknown>>) {
   const key = packageOf(fields);
   return { package: key, version: version(fields["version"], "version", ecosystemOf(key)) };
+}
+
+function severity(value: unknown): number {
+  return integer(value, "severity", 0, 100);
+}
+
+function ranges(value: unknown, ecosystem: Ecosystem): Range[] {
+  const read = list(value, "ranges", (one) => range(one, ecosystem));
+  if (read.length < 1 || read.length > 10) throw invalid("ranges must hold 1 to 10 ranges");
+  return read;
 }
 
 function range(value: unknown, ecosystem: Ecosystem): Range {

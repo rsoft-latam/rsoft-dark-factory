@@ -9,9 +9,10 @@ import { listExposures, recordOn, summarize } from "../domain/queries.ts";
 import { Refusal } from "../domain/refusal.ts";
 import type { Service } from "../service/service.ts";
 import {
-  readAdvisory, readChange, readExploited, readFreeze, readPlan, readRelease, readScan, readToken, readYank,
+  readAcceptance, readAdvisory, readAmendment, readChange, readExploited, readFreeze, readPlan,
+  readRelease, readScan, readToken, readWithdrawal, readYank,
 } from "./bodies.ts";
-import { readDay, readExposureQuery } from "./queries.ts";
+import { readDay, readExposureQuery, readView } from "./queries.ts";
 
 type Role = Caller["role"];
 
@@ -27,7 +28,7 @@ export interface CommandRoute extends Endpoint {
   readonly method: "POST";
   /** Throws `not_found` for an unknown id in the path. */
   readonly find?: (service: Service, id: string) => unknown;
-  readonly read: (body: unknown, id: string, caller: Caller) => Command;
+  readonly read: (body: unknown, id: string, caller: Caller, service: Service) => Command;
 }
 
 export interface QueryRoute extends Endpoint {
@@ -45,6 +46,26 @@ const commands: CommandRoute[] = [
     roles: ["feed"],
     find: findAdvisory,
     read: readExploited,
+  },
+  {
+    method: "POST",
+    path: ["advisories", "*", "amendments"],
+    roles: ["feed"],
+    find: findAdvisory,
+    read: (body, id, _caller, service) => readAmendment(body, id, service),
+  },
+  {
+    method: "POST",
+    path: ["advisories", "*", "withdrawal"],
+    roles: ["feed"],
+    find: findAdvisory,
+    read: readWithdrawal,
+  },
+  {
+    method: "POST",
+    path: ["acceptances"],
+    roles: ["team", "ops"],
+    read: (body, _id, caller) => readAcceptance(body, caller),
   },
   {
     method: "POST",
@@ -105,7 +126,7 @@ const queries: QueryRoute[] = [
     method: "GET",
     path: ["summary"],
     roles: ["ops"],
-    answer: ({ fleet }, _caller, _id, query) => json(200, summarize(fleet, readDay(query, fleet))),
+    answer: ({ fleet }, _caller, _id, query) => json(200, summarize(fleet, readView(query, fleet))),
   },
 ];
 

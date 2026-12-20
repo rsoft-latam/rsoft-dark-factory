@@ -24,6 +24,12 @@ export function groupUpgrades(upgrades: readonly Upgrade[]): UpgradeGroup[] {
   return groups;
 }
 
+export function ungroupUpgrades(groups: readonly UpgradeGroup[]): Upgrade[] {
+  return groups.flatMap(({ package: key, version, deployment_ids }) =>
+    deployment_ids.map((deployment_id) => ({ deployment_id, package: key, version })),
+  );
+}
+
 /** How many slots the groups take: one each, except in `plain`, where each upgrade takes one. */
 export function slotsTaken(groups: readonly UpgradeGroup[]): number {
   return groups.reduce((sum, group) => sum + slotsOf(group), 0);

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { respond } from "../../src/http/app.ts";
@@ -6,11 +7,11 @@ import type { Service } from "../../src/service/service.ts";
 import { freshService, startService, temporaryFolder } from "./support.ts";
 
 /** An export of each earlier service, and the requests it got with its answers, byte by byte. */
-const stages = ["stage-1", "stage-2"].map((name) => ({
+const stages = ["stage-1", "stage-2", "stage-3"].map((name) => ({
   name,
   ...JSON.parse(readFileSync(new URL(`fixtures/${name}.json`, import.meta.url), "utf8")),
 }));
-const [stageOne, stageTwo] = stages;
+const [stageOne, stageTwo, stageThree] = stages;
 
 function moved(document: object, folder?: string): Service {
   const service = freshService(folder);
@@ -53,7 +54,7 @@ for (const { name, document, asked } of stages) {
   test(`a ${name} document that was changed is refused`, () => {
     const service = freshService();
     const changed = { ...document, state: document.state.replace("A1", "A2") };
-    const relabelled = { ...document, format: "exposure-state/3" };
+    const relabelled = { ...document, format: "exposure-state/4" };
     for (const one of [changed, relabelled]) {
       assert.throws(() => service.import(one), { code: "validation_failed" });
     }
@@ -63,8 +64,8 @@ for (const { name, document, asked } of stages) {
 test("the stage-2 fleet is shown as it was, and its past begins on its highest day", () => {
   for (const service of copies(stageTwo.document)) {
     const { exposures } = read(service, "/exposures").body;
-    const withoutVia = exposures.map(({ via, ...rest }: { via: string[] }) => {
-      assert.deepEqual(via, ["libz"]);
+    const withoutVia = exposures.map(({ via, accepted_until, ...rest }: any) => {
+      assert.deepEqual([via, accepted_until], [["libz"], null]);
       return rest;
     });
     assert.deepEqual(withoutVia, stageTwo.shown.exposures.exposures);
@@ -92,10 +93,61 @@ test("the day an older service ended on can still be read when days have passed"
 
 test("a stage-1 quarter goes on, with every package in plain", () => {
   const service = moved(stageOne.document);
-  assert.deepEqual(service.fleet.exposures.all()[0], {
+  assert.deepEqual(service.fleet.exposures.all(service.fleet.day)[0], {
     deployment_id: "d1", advisory_id: "A1", package: "plain/libz", version: "1.0.0",
-    opened_day: 2, fix_by: 32,
+    opened_day: 2, fix_by: 32, accepted_until: null,
   });
   assert.equal(read(service, "/exposures?as_of=6").status, 422);
   assert.equal(read(service, "/exposures?as_of=7").body.exposures.length, 2);
+});
+
+/** What the stage-3 service showed, in the form of this one. */
+function withAcceptance({ exposures, has_more }: any) {
+  return { exposures: exposures.map((one: any) => ({ ...one, accepted_until: null })), has_more };
+}
+
+test("every day of the stage-3 service is shown as it showed it", () => {
+  for (const service of copies(stageThree.document)) {
+    ask(service, "POST", "/releases", {
+      token: "feed", key: "later", body: { package: "new", version: "1.0.0", day: 30 },
+    });
+    for (const { day, exposures, summary, deployments } of stageThree.shown) {
+      assert.deepEqual(read(service, `/exposures?as_of=${day}`).body, withAcceptance(exposures));
+      assert.deepEqual(read(service, `/summary?as_of=${day}`).body, summary);
+      deployments.forEach((shown: any, i: number) => {
+        assert.deepEqual(read(service, `/deployments/d${i + 1}?as_of=${day}`).body, shown);
+      });
+    }
+    assert.equal(read(service, "/summary?as_of=3&known=7").status, 422);
+    assert.equal(read(service, "/summary?as_of=3&known=8").status, 200);
+  }
+});
+
+test("after taking over a service no scan may be dated before its highest day", () => {
+  const scan = (service: Service, day: number) =>
+    ask(service, "POST", "/deployments/d1/scans", {
+      token: "scanner", key: `late-${day}`, body: { day, packages: [] },
+    });
+  for (const service of copies(stageThree.document)) {
+    ask(service, "POST", "/releases", {
+      token: "feed", key: "later", body: { package: "new", version: "1.0.0", day: 10 },
+    });
+    assert.equal(JSON.parse(scan(service, 7).text).error.code, "stale_time");
+    const before = read(service, "/exposures?as_of=8").body.exposures.length;
+    assert.equal(scan(service, 8).status, 200);
+    assert.equal(read(service, "/exposures?as_of=8").body.exposures.length, before - 1);
+    assert.equal(read(service, "/exposures?as_of=8&known=8").body.exposures.length, before);
+  }
+});
+
+test("a document with a seal that fits but a state that cannot be read changes nothing", () => {
+  const service = freshService();
+  const before = service.export().toString();
+  for (const state of ["{}", "[]", "nonsense", '{"teams":[],"deployments":[]}']) {
+    for (const format of ["exposure-state/1", "exposure-state/3", "exposure-state/4"]) {
+      const seal = createHash("sha256").update(`${format}\n${state}`).digest("base64url");
+      assert.throws(() => service.import({ format, seal, state }), { code: "validation_failed" });
+    }
+  }
+  assert.equal(service.export().toString(), before);
 });

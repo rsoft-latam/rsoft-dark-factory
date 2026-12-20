@@ -74,7 +74,7 @@ function publish(carryOut: (command: Command) => void): void {
       likelihood: (a * 7) % 1_001,
       day: 0,
     });
-    if (a % 10 === 0) carryOut({ type: "exploited", advisory_id: `advisory-${a}`, day: 0 });
+    if (a % 10 === 0) carryOut({ type: "exploited", advisory_id: `advisory-${a}`, since: 0, day: 0 });
   }
 }
 

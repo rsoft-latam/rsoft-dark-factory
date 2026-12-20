@@ -6,18 +6,26 @@ import type { Caller } from "./callers.ts";
 import type { Command } from "./commands.ts";
 import type { Fleet } from "./fleet.ts";
 import type { Advisory, Deployment, Release, UpgradeGroup } from "./model.ts";
+import type { Moment } from "./moments.ts";
 import type { Answer } from "./answers.ts";
 import {
-  advisoryAnswer, freezeAnswer, planAnswer, recordAnswer, releaseAnswer, tokenAnswer, yankAnswer,
+  acceptanceAnswer, advisoryAnswer, freezeAnswer, planAnswer, recordAnswer, releaseAnswer, tokenAnswer, yankAnswer,
 } from "./answers.ts";
 
 export type Effect =
-  | Exclude<Command, { type: "token" | "plan" | "freeze" }>
+  | Exclude<Command, { type: "token" | "plan" | "freeze" | "acceptance" }>
   | { readonly type: "token"; readonly caller: Caller; readonly digest: string; readonly day: number }
   | {
       readonly type: "freeze";
       readonly deployment_id: string;
       readonly from: number;
+      readonly until: number;
+      readonly day: number;
+    }
+  | {
+      readonly type: "acceptance";
+      readonly deployment_id: string;
+      readonly advisory_id: string;
       readonly until: number;
       readonly day: number;
     }
@@ -30,13 +38,12 @@ export type Effect =
 
 /** Makes the change and returns the answer to the request that asked for it. */
 export function applyEffect(fleet: Fleet, effect: Effect): Answer {
-  if (effect.day > fleet.day) fleet.beginDay(effect.day);
-  const answer = change(fleet, effect);
+  const answer = change(fleet, effect, fleet.accept(effect.day));
   if (effect.type !== "plan" && effect.type !== "token") fleet.state = {};
   return answer;
 }
 
-function change(fleet: Fleet, effect: Effect): Answer {
+function change(fleet: Fleet, effect: Effect, at: Moment): Answer {
   switch (effect.type) {
     case "release": {
       const { package: key, version, day, requires } = effect;
@@ -53,27 +60,43 @@ function change(fleet: Fleet, effect: Effect): Answer {
         likelihood: effect.likelihood,
         published_day: effect.day,
         exploited_day: null,
+        amended_day: null,
+        withdrawn_day: null,
       };
-      fleet.publishAdvisory(advisory);
+      fleet.publishAdvisory(advisory, at);
       return advisoryAnswer(201, advisory);
     }
     case "exploited": {
-      const advisory = fleet.advisories.get(effect.advisory_id)!;
-      return advisoryAnswer(200, fleet.flagExploited(advisory, effect.day));
+      fleet.flagExploited(effect.advisory_id, effect.since, at);
+      return advisoryAnswer(200, fleet.advisories.get(effect.advisory_id)!);
+    }
+    case "amendment": {
+      const { advisory_id, ranges, severity } = effect;
+      fleet.amendAdvisory(advisory_id, { ranges, severity }, at);
+      return advisoryAnswer(200, fleet.advisories.get(advisory_id)!);
+    }
+    case "withdrawal":
+      fleet.withdrawAdvisory(effect.advisory_id, at);
+      return advisoryAnswer(200, fleet.advisories.get(effect.advisory_id)!);
+    case "acceptance": {
+      const { deployment_id, advisory_id, until, day } = effect;
+      const acceptance = { deployment_id, advisory_id, from: day, until };
+      fleet.acceptRisk(acceptance);
+      return acceptanceAnswer(acceptance);
     }
     case "scan": {
       const deployment = deploymentOf(fleet, effect.deployment_id);
       const running = effect.packages.map((one) =>
         fleet.catalog.install(fleet.catalog.find(one.package, one.version)!, one.version),
       );
-      fleet.recordScan(deployment, running, effect.day);
-      return recordAnswer(fleet.noteRecord(deployment, effect.day));
+      fleet.recordScan(deployment, running, at);
+      return recordAnswer(fleet.keepRecord(deployment));
     }
     case "change": {
       const deployment = deploymentOf(fleet, effect.deployment_id);
-      if (effect.criticality !== undefined) fleet.setCriticality(deployment, effect.criticality);
-      if (effect.windows !== undefined) deployment.windows = effect.windows;
-      return recordAnswer(fleet.noteRecord(deployment, effect.day));
+      const { criticality, windows } = effect;
+      fleet.setUp(deployment, { criticality, windows }, at);
+      return recordAnswer(fleet.keepRecord(deployment));
     }
     case "yank": {
       const release = fleet.catalog.find(effect.package, effect.version)!;

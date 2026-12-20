@@ -1,20 +1,22 @@
 /**
  * The document of section 13: a snapshot as a text, sealed with its digest. Another program
  * may parse the document and write it again, but not change it: the seal no longer fits then.
- * The documents of stage 1 and 2 are sealed in the same way and read as well.
+ * The documents of stages 1 to 3 are sealed in the same way and read as well.
  */
 import { createHash } from "node:crypto";
 import { readSnapshot, writeSnapshot } from "./snapshot.ts";
 import type { Saved, State } from "./snapshot.ts";
 import { STAGE_ONE_FORMAT, fromStageOne } from "./stage-one.ts";
+import { STAGE_THREE_FORMAT, fromStageThree } from "./stage-three.ts";
 import { STAGE_TWO_FORMAT, fromStageTwo } from "./stage-two.ts";
 
-const FORMAT = "exposure-state/3";
+const FORMAT = "exposure-state/4";
 /** How the state of each service, by the format of its document, becomes one of this service. */
 const READERS = new Map<unknown, (saved: any) => Saved>([
   [FORMAT, (saved) => saved],
-  [STAGE_TWO_FORMAT, fromStageTwo],
-  [STAGE_ONE_FORMAT, (saved) => fromStageTwo(fromStageOne(saved))],
+  [STAGE_THREE_FORMAT, fromStageThree],
+  [STAGE_TWO_FORMAT, (saved) => fromStageThree(fromStageTwo(saved))],
+  [STAGE_ONE_FORMAT, (saved) => fromStageThree(fromStageTwo(fromStageOne(saved)))],
 ]);
 const FIELDS = ["format", "seal", "state"];
 
@@ -39,7 +41,11 @@ export function readDocument(document: unknown): State {
   if (typeof state !== "string" || seal !== sealOf(String(format), state)) {
     throw new ForeignDocument("the document was changed after it was exported");
   }
-  return readSnapshot(read(JSON.parse(state)));
+  try {
+    return readSnapshot(read(JSON.parse(state)));
+  } catch (error) {
+    throw new ForeignDocument(`the state cannot be read: ${error}`);
+  }
 }
 
 function sealOf(format: string, text: string): string {

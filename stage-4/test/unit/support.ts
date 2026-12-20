@@ -66,6 +66,6 @@ export function scan(service: Service, id: string, day: number, running: Record<
 }
 
 export function open(service: Service) {
-  return service.fleet.exposures.all().map((one) =>
+  return service.fleet.exposures.all(service.fleet.day).map((one) =>
     [one.deployment_id, one.advisory_id, one.version, one.opened_day, one.fix_by].join(" "));
 }

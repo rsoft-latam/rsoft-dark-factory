@@ -20,7 +20,30 @@ export type Command =
       readonly likelihood: number;
       readonly day: number;
     }
-  | { readonly type: "exploited"; readonly advisory_id: string; readonly day: number }
+  | {
+      readonly type: "exploited";
+      readonly advisory_id: string;
+      /** The day from which it has been exploited. */
+      readonly since: number;
+      readonly day: number;
+    }
+  | {
+      readonly type: "amendment";
+      readonly advisory_id: string;
+      readonly ranges?: readonly Range[];
+      readonly severity?: number;
+      readonly day: number;
+    }
+  | { readonly type: "withdrawal"; readonly advisory_id: string; readonly day: number }
+  | {
+      readonly type: "acceptance";
+      readonly deployment_id: string;
+      readonly advisory_id: string;
+      readonly until: number;
+      readonly day: number;
+      /** Who asks: a team may accept risks only for its own deployments. */
+      readonly by: Caller;
+    }
   | {
       readonly type: "scan";
       readonly deployment_id: string;

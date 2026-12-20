@@ -2,9 +2,12 @@
 import type { Ecosystem, PackageKey } from "../versions/index.ts";
 import { ecosystemOf } from "../versions/index.ts";
 import { packageFields, recordOf } from "./answers.ts";
+import { acceptedOn } from "./exposures.ts";
 import type { Fleet } from "./fleet.ts";
 import type { DeploymentRecord, Exposure, Installed } from "./model.ts";
+import { ALL } from "./moments.ts";
 import { compareText, lowerBound } from "./order.ts";
+import type { View } from "./past.ts";
 import { Dependencies } from "./requirements.ts";
 import { summaryOn } from "./risk-sums.ts";
 import type { Summary } from "./risk-sums.ts";
@@ -16,8 +19,8 @@ export interface ExposurePage {
   readonly limit: number;
   /** Only the exposures of this ecosystem's packages. */
   readonly ecosystem: Ecosystem | null;
-  /** The day to show, at its end. The highest accepted day shows the present. */
-  readonly day: number;
+  /** The day to show, and what was known. The highest accepted day shows the present. */
+  readonly view: View;
 }
 
 /** An exposure in a list, of which the rest is worked out only when it is shown. */
@@ -29,22 +32,23 @@ interface Listed {
 
 /** One page of the open exposures, in deployment order and then advisory order. */
 export function listExposures(fleet: Fleet, page: ExposurePage) {
-  const { deploymentIds, after, limit, ecosystem, day } = page;
+  const { deploymentIds, after, limit, ecosystem, view } = page;
   const isWanted = (key: PackageKey) => ecosystem === null || ecosystemOf(key) === ecosystem;
   const shown: object[] = [];
   const start = after ? lowerBound(deploymentIds, after.deployment_id, compareText) : 0;
   for (let i = start; i < deploymentIds.length; i++) {
     const id = deploymentIds[i]!;
-    const open = day === fleet.day ? openNow(fleet, id, isWanted) : openOn(fleet, id, day, isWanted);
+    const isNow = view.day === fleet.day;
+    const open = isNow ? openNow(fleet, id, isWanted) : openThen(fleet, id, view, isWanted);
     const from =
       after?.deployment_id === id
         ? open.findIndex((one) => compareText(one.advisory_id, after.advisory_id) > 0)
         : 0;
     if (from < 0 || open.length === 0) continue;
     const room = limit - shown.length;
-    const dependencies = dependenciesOf(recordOn(fleet, id, day).running);
+    const running = fleet.history.scanOn(id, view.day, view.cut)!.running;
     for (const one of open.slice(from, from + room)) {
-      shown.push(exposureView(fleet, one, dependencies, day));
+      shown.push(exposureView(fleet, one, dependenciesOf(running), view));
     }
     if (open.length - from > room) return { exposures: shown, has_more: true };
   }
@@ -61,26 +65,28 @@ function openNow(fleet: Fleet, id: string, isWanted: (key: PackageKey) => boolea
     .map((one) => ({
       advisory_id: one.advisory_id,
       installed: running.get(one.package)!,
-      whole: () => one,
+      whole: () => acceptedOn(fleet.day, one),
     }));
 }
 
-function openOn(
+function openThen(
   fleet: Fleet,
   id: string,
-  day: number,
+  view: View,
   isWanted: (key: PackageKey) => boolean,
 ): Listed[] {
-  return fleet.history.exposuresOn(id, day, isWanted).map((one) => ({
+  return fleet.past.listed(id, view, isWanted).map((one) => ({
     advisory_id: one.advisory_id,
     installed: one.installed,
-    whole: () => fleet.history.complete(one, day),
+    whole: () => fleet.past.complete(id, one, view),
   }));
 }
 
-function exposureView(fleet: Fleet, listed: Listed, dependencies: Dependencies, day: number) {
-  const { deployment_id, advisory_id, package: key, opened_day, fix_by } = listed.whole();
-  const { exploited_day } = fleet.advisories.get(advisory_id)!;
+function exposureView(fleet: Fleet, listed: Listed, dependencies: Dependencies, view: View) {
+  const { day, cut } = view;
+  const whole = listed.whole();
+  const { deployment_id, advisory_id, package: key, opened_day, fix_by, accepted_until } = whole;
+  const exploitedDay = fleet.advisories.exploitedDay(advisory_id, cut);
   return {
     deployment_id,
     advisory_id,
@@ -89,8 +95,9 @@ function exposureView(fleet: Fleet, listed: Listed, dependencies: Dependencies, 
     via: dependencies.via(key),
     opened_day,
     fix_by,
-    exploited: exploited_day !== null && exploited_day <= day,
-    overdue: day > fix_by,
+    exploited: exploitedDay !== null && exploitedDay <= day,
+    overdue: day > fix_by && accepted_until === null,
+    accepted_until,
   };
 }
 
@@ -106,13 +113,19 @@ function dependenciesOf(running: readonly Installed[]): Dependencies {
   return dependencies;
 }
 
-/** A deployment's record at the end of a day. */
+/** A deployment's record at the end of a day, as known now. */
 export function recordOn(fleet: Fleet, deploymentId: string, day: number): DeploymentRecord {
-  if (day === fleet.day) return recordOf(fleet.deployments.get(deploymentId)!);
-  return fleet.history.recordOn(deploymentId, day);
+  const deployment = fleet.deployments.get(deploymentId)!;
+  if (day === fleet.day) return recordOf(deployment);
+  const { criticality, windows } = fleet.history.settingsOn(deploymentId, day);
+  const scan = fleet.history.scanOn(deploymentId, day, ALL);
+  const { deployment_id, team_id } = deployment;
+  const last_scan_day = scan?.day ?? null;
+  return { deployment_id, team_id, criticality, windows, running: scan?.running ?? [], last_scan_day };
 }
 
 /** The fleet at the end of a day (section 11). */
-export function summarize(fleet: Fleet, day: number): Summary {
-  return summaryOn(day, day === fleet.day ? fleet.sums.rows() : fleet.history.sumsOn(day));
+export function summarize(fleet: Fleet, { day, cut }: View): Summary {
+  if (day === fleet.day) return summaryOn(day, fleet.sums.rows());
+  return fleet.daySums.summary(day, cut);
 }

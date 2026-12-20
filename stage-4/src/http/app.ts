@@ -74,7 +74,7 @@ function apiReply(service: Service, request: Request): Reply {
   }
   route.find?.(service, id);
   const json = parseJson(request.body);
-  const command = route.read(json, id, caller);
+  const command = route.read(json, id, caller, service);
   const key = readKey(request.key);
   const { status, body } = service.submit({
     caller, key, request: identifyRequest(path, json), command,

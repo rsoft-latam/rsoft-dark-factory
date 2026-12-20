@@ -4,9 +4,11 @@
  */
 import type { Caller } from "../domain/callers.ts";
 import type { Form } from "../domain/answers.ts";
-import type { Advisory } from "../domain/model.ts";
 import type { PackageKey } from "../versions/index.ts";
-import type { AnswerRow, InstalledRow, RecordRow, Saved } from "./snapshot.ts";
+import type { InstalledRow } from "./snapshot.ts";
+import type {
+  StageThreeAdvisory, StageThreeAnswerRow, StageThreeRecordRow, StageThreeSaved,
+} from "./stage-three.ts";
 
 export const STAGE_TWO_FORMAT = "exposure-state/2";
 
@@ -22,21 +24,21 @@ export interface StageTwoSaved {
   releases: [key: PackageKey, version: string, day: number, yanked: boolean][];
   deployments: [id: string, team: string, criticality: number, windows: readonly number[],
     running: InstalledRow[], lastScanDay: number | null, frozen: [from: number, until: number][]][];
-  advisories: Advisory[];
+  advisories: StageThreeAdvisory[];
   exposures: [deployment: number, advisory: string, openedDay: number, fixBy: number][];
   plans: [day: number, slots: number, groups: [release: number, deployments: number[]][]][];
   tokens: [Caller, digest: string][];
   completed: [caller: string, key: string, request: string, StageTwoAnswerRow][];
 }
 
-export function fromStageTwo(saved: StageTwoSaved): Saved {
+export function fromStageTwo(saved: StageTwoSaved): StageThreeSaved {
   const records = saved.deployments.map(
-    ([, , criticality, windows, running, lastScanDay], place): RecordRow =>
+    ([, , criticality, windows, running, lastScanDay], place): StageThreeRecordRow =>
       [place, criticality, windows, running, lastScanDay],
   );
   const placeOf = new Map(saved.advisories.map((one, place) => [one.advisory_id, place]));
   /** Answers about deployments add their records to those of the present. */
-  const answerRow = (row: StageTwoAnswerRow): AnswerRow => {
+  const answerRow = (row: StageTwoAnswerRow): StageThreeAnswerRow => {
     if (row[0] !== "deployment") return row;
     const [, place, criticality, windows, running, lastScanDay, form] = row;
     records.push([place, criticality, windows, running, lastScanDay]);

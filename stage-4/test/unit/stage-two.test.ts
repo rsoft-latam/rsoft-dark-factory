@@ -45,7 +45,7 @@ test("the same version is the same release, however it is written", () => {
     { ecosystem: "crane", package: "libz", version: "2.00" },
     { ecosystem: "heron", package: "libz", version: "1" },
   ]);
-  const [exposure] = service.fleet.exposures.all();
+  const [exposure] = service.fleet.exposures.all(service.fleet.day);
   assert.deepEqual([exposure!.opened_day, exposure!.version], [0, "1.0"]);
 });
 

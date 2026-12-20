@@ -1,5 +1,6 @@
 /** What the service knows about: the things of the specification, without behaviour. */
 import type { PackageKey, Range } from "../versions/index.ts";
+import type { Scan } from "./history.ts";
 
 /** A release needs this package to run beside it, at a version inside the range. */
 export interface Requirement {
@@ -36,6 +37,8 @@ export interface Advisory {
   readonly likelihood: number;
   readonly published_day: number;
   readonly exploited_day: number | null;
+  readonly amended_day: number | null;
+  readonly withdrawn_day: number | null;
 }
 
 export interface Deployment {
@@ -49,12 +52,17 @@ export interface Deployment {
   /** The same as `running`: the version as released, by package. */
   packages: ReadonlyMap<PackageKey, string>;
   last_scan_day: number | null;
+  /** Every scan of it, in the order they were accepted. */
+  readonly scans: readonly Scan[];
 }
 
 /** A deployment's record as it was at one moment. */
-export type DeploymentRecord = Readonly<Omit<Deployment, "packages" | "frozen">>;
+export type DeploymentRecord = Readonly<Omit<Deployment, "packages" | "frozen" | "scans">>;
 
-/** One deployment exposed to one advisory, from the day it opened. The version is as released. */
+/**
+ * One deployment exposed to one advisory, from the day it opened. The version is as released.
+ * `accepted_until` covers the day the exposure is shown for, or is null.
+ */
 export interface Exposure {
   readonly deployment_id: string;
   readonly advisory_id: string;
@@ -62,6 +70,7 @@ export interface Exposure {
   readonly version: string;
   readonly opened_day: number;
   readonly fix_by: number;
+  readonly accepted_until: number | null;
 }
 
 export interface Upgrade {

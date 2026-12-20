@@ -4,6 +4,7 @@
  */
 import { ecosystemOf, nameOf } from "../versions/index.ts";
 import type { PackageKey } from "../versions/index.ts";
+import type { Acceptance } from "./acceptances.ts";
 import type { Caller } from "./callers.ts";
 import type { Advisory, Deployment, DeploymentRecord, Plan, Release, UpgradeGroup } from "./model.ts";
 import type { Refusal } from "./refusal.ts";
@@ -35,8 +36,9 @@ export function yankAnswer({ package: key, version }: Release, day: number): Ans
 }
 
 export function advisoryAnswer(status: number, advisory: Advisory): Answer {
-  const { advisory_id, package: key, ...rest } = advisory;
-  return json(status, { advisory: { advisory_id, ...packageFields(key), ...rest } });
+  const { advisory_id, package: key, ranges, severity, likelihood, ...days } = advisory;
+  const shownAdvisory = { advisory_id, ...packageFields(key), ranges, severity, likelihood, ...days };
+  return json(status, { advisory: shownAdvisory });
 }
 
 export function tokenAnswer(caller: Caller, day: number): Answer {
@@ -46,6 +48,11 @@ export function tokenAnswer(caller: Caller, day: number): Answer {
 
 export function freezeAnswer(deploymentId: string, from: number, until: number, day: number) {
   return json(201, { freeze: { deployment_id: deploymentId, from, until, day } });
+}
+
+export function acceptanceAnswer(acceptance: Acceptance): Answer {
+  const { deployment_id, advisory_id, from, until } = acceptance;
+  return json(201, { acceptance: { deployment_id, advisory_id, from, until } });
 }
 
 export function planAnswer(plan: Plan, form: Form = "current"): Answer {
@@ -58,7 +65,7 @@ export function recordAnswer(record: DeploymentRecord): Answer {
 
 /** A deployment's record at this moment, which later changes leave alone. */
 export function recordOf(deployment: Deployment): DeploymentRecord {
-  const { packages: _, frozen: __, ...record } = deployment;
+  const { packages: _, frozen: __, scans: ___, ...record } = deployment;
   return record;
 }
 

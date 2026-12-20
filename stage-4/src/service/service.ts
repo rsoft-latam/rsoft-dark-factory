@@ -86,7 +86,8 @@ export class Service {
     for (const { team_id, token } of setup.teams) {
       fleet.callers.give({ role: "team", team_id }, digestToken(token));
     }
-    for (const deployment of fleet.deployments.values()) fleet.noteRecord(deployment, 0);
+    const beginning = fleet.accept(0);
+    for (const deployment of fleet.deployments.values()) fleet.setUp(deployment, {}, beginning);
     this.#replace({ fleet, ledger: new Ledger() });
   }
 
