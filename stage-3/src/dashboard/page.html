@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Exposure: the fleet today</title>
+  <link rel="icon" href="/dashboard/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/dashboard/page.css">
+  <script src="/dashboard/page.js" type="module"></script>
+</head>
+<body>
+  <header class="bar">
+    <h1 class="bar-name">Exposure</h1>
+
+    <!-- The token field has no name, so that no browser ever puts it into an address. -->
+    <form id="open-form" class="bar-group" autocomplete="off">
+      <div class="field field-token">
+        <label for="token">Ops token</label>
+        <input id="token" data-testid="dashboard-token" type="text" class="masked" autocomplete="off"
+               autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="token-error">
+      </div>
+      <label class="check"><input id="show-token" type="checkbox"> Show</label>
+      <button id="open" data-testid="dashboard-open" type="submit" class="button button-main">Open fleet</button>
+    </form>
+
+    <div class="bar-group bar-end">
+      <p id="progress" class="progress" role="status"></p>
+      <button id="refresh" data-testid="dashboard-refresh" type="button" class="button">Refresh</button>
+    </div>
+  </header>
+
+  <main>
+    <p id="token-error" data-testid="dashboard-error" class="message message-error" role="alert" hidden></p>
+    <p id="unreachable" class="message message-warning" role="alert" hidden></p>
+
+    <section id="welcome" class="welcome">
+      <h2>What is open in the fleet today?</h2>
+      <p>Enter the ops token to see which exposures are exploited, which are past their
+        <span class="together">fix-by</span> day, and where they are.</p>
+      <p class="aside">The token stays in this page. It is gone when you close or reload it.</p>
+    </section>
+
+    <p id="loading" class="loading" aria-hidden="true" hidden>Reading the fleet…</p>
+
+    <div id="fleet" class="fleet" hidden>
+      <section aria-labelledby="verdict">
+        <h2 id="verdict" class="verdict"></h2>
+        <div class="figures">
+          <dl class="figure figure-exploited" id="figure-exploited">
+            <dt><span class="mark mark-exploited" aria-hidden="true"></span>Exploited</dt>
+            <dd data-testid="summary-exploited-open"></dd>
+            <dd class="figure-note">open, and attackers already use them</dd>
+          </dl>
+          <dl class="figure figure-overdue" id="figure-overdue">
+            <dt><span class="mark mark-overdue" aria-hidden="true"></span>Overdue</dt>
+            <dd data-testid="summary-overdue"></dd>
+            <dd class="figure-note">open past their fix-by day</dd>
+          </dl>
+          <dl class="facts">
+            <div class="fact"><dt>Open exposures</dt><dd data-testid="summary-open-exposures"></dd></div>
+            <div class="fact"><dt>Risk, all weights added up</dt><dd data-testid="summary-risk"></dd></div>
+            <div class="fact"><dt>Fleet day</dt><dd data-testid="summary-day"></dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section aria-labelledby="counts-title" class="list">
+        <div class="list-head">
+          <h2 id="counts-title">By ecosystem</h2>
+          <p id="counts-note" role="status"></p>
+          <div class="field field-side">
+            <label for="ecosystem">Ecosystem</label>
+            <select id="ecosystem" data-testid="exposures-ecosystem" autocomplete="off">
+              <option value="">Every ecosystem</option>
+              <option value="plain">plain</option>
+              <option value="wren">wren</option>
+              <option value="heron">heron</option>
+              <option value="crane">crane</option>
+            </select>
+          </div>
+        </div>
+        <div id="counts" class="tiles"></div>
+      </section>
+
+      <section id="urgent" aria-labelledby="urgent-title" class="list" hidden>
+        <div class="list-head">
+          <h2 id="urgent-title">Fix these first</h2>
+          <p id="urgent-note" role="status"></p>
+        </div>
+        <table id="urgent-table" class="table has-rows" role="table" aria-labelledby="urgent-title" aria-describedby="urgent-note">
+          <thead role="rowgroup">
+            <tr role="row" class="row row-head">
+              <th role="columnheader" scope="col">State</th>
+              <th role="columnheader" scope="col">Deployment</th>
+              <th role="columnheader" scope="col">Package</th>
+              <th role="columnheader" scope="col">Runs version</th>
+              <th role="columnheader" scope="col">Advisory</th>
+              <th role="columnheader" scope="col">Fix by day</th>
+            </tr>
+          </thead>
+          <tbody id="urgent-rows" role="rowgroup"></tbody>
+        </table>
+        <button id="urgent-more" type="button" class="button" aria-controls="urgent-rows" hidden></button>
+      </section>
+
+      <section aria-labelledby="list-title" class="list">
+        <div class="list-head">
+          <h2 id="list-title">Open exposures</h2>
+          <p id="list-note"></p>
+        </div>
+        <!-- The roles are written out because the styles change how the table is displayed. -->
+        <table id="table" class="table" role="table" aria-labelledby="list-title" aria-describedby="list-note">
+          <thead id="table-head" role="rowgroup">
+            <tr role="row" class="row row-head">
+              <th role="columnheader" scope="col">State</th>
+              <th role="columnheader" scope="col">Deployment</th>
+              <th role="columnheader" scope="col">Package</th>
+              <th role="columnheader" scope="col">Runs version</th>
+              <th role="columnheader" scope="col">Advisory</th>
+              <th role="columnheader" scope="col">Fix by day</th>
+            </tr>
+          </thead>
+          <tbody id="exposures" data-testid="exposures" role="rowgroup"></tbody>
+        </table>
+        <div id="empty" class="empty" hidden>
+          <p id="empty-title" class="empty-title"></p>
+          <p id="empty-note"></p>
+          <button id="show-all" type="button" class="button">Show every ecosystem</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <noscript><p class="message message-error">This page needs JavaScript to read the fleet.</p></noscript>
+</body>
+</html>

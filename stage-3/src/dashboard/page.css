@@ -1,0 +1,249 @@
+/* The visual system. Every size and colour below comes from here.
+ *
+ * Each colour has one meaning: red is exploited (and a refused token), amber is overdue (and data
+ * that may be old), blue is what can be operated, the rest is ink on paper. No state is told by
+ * colour alone: each has its word and its own shape. */
+:root {
+  --paper: #e8edf0;
+  --sheet: #ffffff;
+  --ink: #10242f;
+  --ink-soft: #465a66;
+  --line: #c3ced5;
+
+  --exploited: #a50f2b;
+  --exploited-tint: #fbe5e9;
+  --overdue: #7a4a00;
+  --overdue-tint: #ffefd0;
+  --operate: #0a57b8;
+
+  --text-small: 0.8125rem;
+  --text: 0.9375rem;
+  --text-large: 1.25rem;
+  --text-title: clamp(1.5rem, 1.1rem + 1.6vw, 2.25rem);
+  --text-figure: clamp(2.75rem, 1.6rem + 5vw, 6rem);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2.5rem;
+
+  --corner: 6px;
+  --code: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: var(--text)/1.45 system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  font-variant-numeric: tabular-nums;
+  -webkit-text-size-adjust: 100%;
+}
+
+h1, h2, p, dl, dt, dd { margin: 0; }
+h2 { font-size: var(--text-large); line-height: 1.2; letter-spacing: -0.01em; }
+
+main, .bar { padding-inline: max(var(--space-4), (100vw - 76rem) / 2); }
+main { display: grid; gap: var(--space-6); padding-block: var(--space-6) var(--space-8); }
+main > * { min-width: 0; }
+
+/* ---- what can be operated ---- */
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-4) var(--space-8);
+  padding-block: var(--space-4);
+  background: var(--sheet);
+  border-bottom: 1px solid var(--line);
+}
+.bar-name { font-size: var(--text-large); line-height: 2.5rem; letter-spacing: -0.02em; }
+.bar-group { display: flex; align-items: end; gap: var(--space-3); min-width: 0; }
+
+.bar-end { align-items: center; margin-left: auto; }
+.progress { color: var(--ink-soft); font-size: var(--text-small); }
+
+.field { display: grid; gap: var(--space-1); min-width: 0; }
+.field label { font-size: var(--text-small); color: var(--ink-soft); }
+.field-token { width: 18rem; }
+
+input[type="text"], select, .button {
+  height: 2.5rem;
+  min-width: 0;
+  border: 1px solid #74858f;
+  border-radius: var(--corner);
+  background: var(--sheet);
+  color: var(--ink);
+  font: inherit;
+}
+input[type="text"] { width: 100%; padding-inline: var(--space-3); font-family: var(--code); }
+input[aria-invalid="true"] { border: 2px solid var(--exploited); }
+select { padding-inline: var(--space-2); }
+.masked { -webkit-text-security: disc; }
+.check { display: flex; align-items: center; gap: var(--space-1); height: 2.5rem; cursor: pointer; }
+.check input { width: 1.125rem; height: 1.125rem; margin: 0; accent-color: var(--operate); }
+
+.button { padding-inline: var(--space-4); border-color: var(--operate); color: var(--operate); font-weight: 600; white-space: nowrap; cursor: pointer; }
+.button:hover { background: #e6effa; }
+.button-main { background: var(--operate); color: var(--sheet); }
+.button-main:hover { background: #08458f; }
+
+:focus-visible { outline: 3px solid var(--operate); outline-offset: 2px; }
+
+/* ---- messages ---- */
+
+.message { padding: var(--space-3) var(--space-4); border-left: 6px solid; border-radius: var(--corner); background: var(--sheet); overflow-wrap: anywhere; }
+.message-error { border-color: var(--exploited); background: var(--exploited-tint); }
+.message-warning { border-color: var(--overdue); background: var(--overdue-tint); }
+.together { white-space: nowrap; }
+
+.welcome { display: grid; gap: var(--space-3); max-width: 36rem; padding-block: var(--space-8); }
+.welcome h2 { font-size: var(--text-title); }
+.loading { padding-block: var(--space-8); color: var(--ink-soft); font-size: var(--text-title); font-weight: 700; letter-spacing: -0.01em; }
+.aside { color: var(--ink-soft); font-size: var(--text-small); }
+
+/* ---- the state of the fleet ---- */
+
+.fleet { display: grid; gap: var(--space-8); }
+.verdict { font-size: var(--text-title); }
+
+.figures { display: flex; flex-wrap: wrap; align-items: start; gap: var(--space-6) var(--space-8); margin-top: var(--space-4); }
+.figure { display: grid; gap: var(--space-1); padding-right: var(--space-6); }
+.figure dt { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-large); font-weight: 600; }
+.figure dd:not(.figure-note) { font-size: var(--text-figure); font-weight: 700; line-height: 1; letter-spacing: -0.04em; }
+.figure-note { color: var(--ink-soft); font-size: var(--text-small); }
+.figure-exploited { color: var(--exploited); }
+.figure-overdue { color: var(--overdue); }
+.figure.is-zero { color: var(--ink-soft); }
+
+.facts { display: grid; gap: var(--space-2); margin-left: auto; }
+.fact { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-6); padding-top: var(--space-2); border-top: 1px solid var(--line); }
+.fact dt { color: var(--ink-soft); }
+.fact dd { font-size: var(--text-large); font-weight: 600; }
+
+/* ---- the shapes of the states: triangle, half-empty clock, ring ---- */
+
+.mark { display: inline-block; flex: none; width: 0.8em; height: 0.8em; background: currentColor; }
+.mark-exploited { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.mark-overdue { border-radius: 50%; border: 0.14em solid currentColor; background: linear-gradient(90deg, transparent 50%, currentColor 50%); }
+.mark-open { border-radius: 50%; border: 0.14em solid currentColor; background: none; }
+
+/* ---- each ecosystem, and a way to choose it ---- */
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: var(--space-3); }
+.tile {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: 7.5rem;
+  align-content: start;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--corner);
+  background: var(--sheet);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tile:hover { border-color: var(--operate); }
+.tile[aria-pressed="true"] { border-color: var(--operate); box-shadow: inset 0 0 0 2px var(--operate); }
+.tile-name { color: var(--operate); font-weight: 600; }
+.tile-open { font-size: var(--text-large); font-weight: 600; }
+
+/* ---- the list ---- */
+
+.list { display: grid; gap: var(--space-3); }
+.list-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); }
+.list-head p { color: var(--ink-soft); }
+.field-side { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
+.list > .button { justify-self: start; }
+
+.table, .table thead, .table tbody { display: block; width: 100%; }
+.table tbody { min-height: 1px; }
+.table.has-rows { background: var(--sheet); border: 1px solid var(--line); border-radius: var(--corner); overflow: hidden; }
+.row {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) 11rem;
+  column-gap: var(--space-4);
+  align-items: baseline;
+  padding: var(--space-2) var(--space-4);
+  border-left: 6px solid transparent;
+}
+.row + .row { border-top: 1px solid var(--line); }
+.row > * { padding: 0; text-align: left; overflow-wrap: anywhere; }
+.row-head { color: var(--ink-soft); font-size: var(--text-small); border-bottom: 1px solid var(--line); }
+.row-head th { font-weight: 600; }
+.row-exploited { border-left-color: var(--exploited); }
+.row-overdue { border-left-color: var(--overdue); }
+
+.code { font-family: var(--code); font-size: 0.875rem; }
+.state { display: flex; align-items: baseline; gap: var(--space-2); font-weight: 600; }
+.state-exploited { color: var(--exploited); }
+.state-overdue { color: var(--overdue); }
+.state-open { color: var(--ink-soft); font-weight: 400; }
+
+/* How much of the time to fix is used: from the day the exposure opened to its fix-by day. */
+.due { display: grid; grid-template-columns: 3.5rem 1fr; column-gap: var(--space-3); align-items: baseline; }
+.due-day { font-weight: 600; text-align: right; }
+.due-left { color: var(--ink-soft); font-size: var(--text-small); }
+.due-late .due-left { color: var(--overdue); font-weight: 600; }
+.due-rail { grid-column: 1 / -1; height: 3px; margin-top: var(--space-1); background: var(--line); }
+.due-rail::before { content: ""; display: block; width: calc(var(--used) * 100%); height: 100%; background: var(--ink-soft); }
+.due-late .due-rail::before { background: var(--overdue); }
+
+.empty { display: grid; justify-items: start; gap: var(--space-2); padding: var(--space-6); background: var(--sheet); border: 1px solid var(--line); border-radius: var(--corner); }
+.empty-title { font-size: var(--text-large); font-weight: 600; }
+.empty .button { margin-top: var(--space-2); }
+
+/* ---- narrow: each exposure becomes a small card ---- */
+
+@media (max-width: 56rem) {
+  .row-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "state due" "package package" "version version" "deployment advisory";
+    row-gap: var(--space-2);
+    padding-block: var(--space-3);
+  }
+  .cell-state { grid-area: state; }
+  .cell-due { grid-area: due; }
+  .cell-package { grid-area: package; font-weight: 600; }
+  .cell-version { grid-area: version; }
+  .cell-deployment { grid-area: deployment; }
+  .cell-advisory { grid-area: advisory; }
+  [data-label]::before { content: attr(data-label); display: block; color: var(--ink-soft); font: var(--text-small)/1.4 system-ui, sans-serif; }
+  .due { grid-template-columns: auto 1fr; }
+  .facts { width: 100%; margin-left: 0; }
+}
+
+@media (max-width: 40rem) {
+  .bar { gap: var(--space-3); }
+  .bar-name { line-height: 1.2; width: 100%; }
+  .bar-group { width: 100%; flex-wrap: wrap; }
+  .field-token { flex: 1 1 60%; width: auto; }
+  .field-side { width: 100%; margin: var(--space-2) 0 0; }
+  /* Once the fleet is open it has the screen, and the token is a line above it. */
+  .is-open .bar { gap: var(--space-2); padding-block: var(--space-3); }
+  .is-open .check { display: none; }
+  .is-open .bar-group { flex-wrap: nowrap; }
+  .is-open .field-token { flex: 1 1 0; }
+  .is-open .bar-name, .is-open .field-token label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .is-open #open { flex: none; }
+  .field-side select { flex: 1; }
+  #open { flex: 1 1 100%; }
+  .bar-end { justify-content: space-between; }
+  .figures { gap: var(--space-4) var(--space-6); }
+  .figure { padding-right: 0; flex: 1 1 8rem; }
+}
+
+@media (forced-colors: active) {
+  .mark, .due-rail::before { forced-color-adjust: none; }
+}
