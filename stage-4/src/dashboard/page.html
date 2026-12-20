@@ -45,11 +45,24 @@
     <!-- Only there while an earlier day is shown, and then always in sight. -->
     <section id="past" class="past" aria-label="An earlier day is shown" hidden>
       <p class="past-text"><strong id="past-day"></strong> <span id="past-distance"></span></p>
-      <div class="past-ways">
+      <button id="present" type="button" class="button button-main">Back to the present</button>
+    </section>
+    <section id="past-tools" class="past-tools" aria-label="Choose an earlier day and what to show of it" hidden>
+      <div class="past-days">
         <button id="day-before" type="button" class="button">Day before</button>
+        <form id="jump-form" class="day-form" novalidate>
+          <label for="jump">Day</label>
+          <input id="jump" type="number" inputmode="numeric" min="0" step="1" autocomplete="off" aria-describedby="jump-error">
+          <button type="submit" class="button">Go</button>
+        </form>
         <button id="day-after" type="button" class="button">Day after</button>
-        <button id="present" type="button" class="button button-main">Back to the present</button>
       </div>
+      <fieldset class="past-known">
+        <legend>Show that day with</legend>
+        <label><input id="known-now" type="radio" name="known" autocomplete="off" checked> what we know now</label>
+        <label><input id="known-then" type="radio" name="known" autocomplete="off"> what was known that day</label>
+      </fieldset>
+      <p id="jump-error" class="day-error" role="alert" hidden></p>
     </section>
 
     <div id="fleet" class="fleet" hidden>

@@ -89,6 +89,22 @@ def story():
     call("POST", "/advisories/A2/exploited", FEED, {"day": 15})
 
 
+def revised():
+    """Day 20. On day 5 only d1 was known to be exposed; a late scan of d2 and a late flag came on day 9."""
+    reset()
+    release("heron", "libz")
+    advise("A1", "heron", "libz", severity=95)
+    scan("d1", [("heron", "libz")], day=1)
+    release("wren", "a", day=9)
+    scan("d2", [("heron", "libz")], day=3)
+    call("POST", "/advisories/A1/exploited", FEED, {"day": 9, "since": 4})
+    release("wren", "b", day=20)
+
+
+def accept(deployment, advisory, until, day):
+    call("POST", "/acceptances", OPS, {"deployment_id": deployment, "advisory_id": advisory, "until": until, "day": day})
+
+
 def many(count_heron=70, count_plain=3):
     deployments = [f"d{i:03}" for i in range(count_heron + count_plain)]
     reset(deployments)
@@ -160,14 +176,14 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(self.page.locator("#urgent-rows > *").count(), 0)
         self.assertFalse(self.page.locator("#fleet").is_visible())
 
-    def agrees(self, ecosystem="", day=None):
+    def agrees(self, ecosystem="", day=None, then=False):
         """What the page shows is what the service answers, for the present or for an earlier day."""
-        then = "" if day is None else f"as_of={day}"
-        summary = call("GET", f"/summary?{then}", OPS)
+        moment = "" if day is None else f"as_of={day}" + (f"&known={day}" if then else "")
+        summary = call("GET", f"/summary?{moment}", OPS)
         for field, name in SUMMARY.items():
             expect(self.tid(name)).to_have_text(str(summary[field]))
         only = f"&ecosystem={ecosystem}" if ecosystem else ""
-        listed = call("GET", f"/exposures?limit=50{only}&{then}", OPS)["exposures"]
+        listed = call("GET", f"/exposures?limit=50{only}&{moment}", OPS)["exposures"]
         self.wait_rows([f"{e['deployment_id']}/{e['advisory_id']}" for e in listed])
         seen = self.tid("exposures").evaluate("""e => [...e.children].map(c => ['package', 'version', 'due', 'state']
             .map(p => c.querySelector(`[data-testid="${c.dataset.testid}-${p}"]`).innerText))""")
@@ -452,7 +468,7 @@ class Dashboard(unittest.TestCase):
 
     def look_back(self, day):
         self.page.get_by_role("button", name="Look at an earlier day").click()
-        self.page.get_by_label("Day", exact=True).fill(str(day))
+        self.page.locator("#day").fill(str(day))
         self.page.get_by_role("button", name="Show that day").click()
         expect(self.page.locator("#past")).to_contain_text(f"end of day {day}")
 
@@ -541,7 +557,7 @@ class Dashboard(unittest.TestCase):
         self.page.get_by_role("button", name="Back to the present").click()
         self.is_present()
         self.page.get_by_role("button", name="Look at an earlier day").click()
-        field = self.page.get_by_label("Day", exact=True)
+        field = self.page.locator("#day")
         for text in ("16", "", "-1", "1.5", "99999999999999999999"):
             field.fill(text)
             field.press("Enter")
@@ -559,6 +575,87 @@ class Dashboard(unittest.TestCase):
         expect(self.page.locator("#day-form")).to_be_hidden()
         self.is_present()
 
+    def test_from_one_earlier_day_to_any_other(self):
+        story()
+        self.opened()
+        self.look_back(12)
+        jump = self.page.locator("#jump")
+        for day in (2, 14, 0):
+            jump.fill(str(day))
+            jump.press("Enter")
+            expect(self.page.locator("#past")).to_contain_text(f"end of day {day}")
+            expect(jump).to_have_value(str(day))
+            expect(jump).to_be_focused()
+            self.agrees(day=day)
+        jump.fill("16")
+        jump.press("Enter")
+        expect(self.page.locator("#jump-error")).to_have_text("Enter a day from 0 to 15.")
+        self.agrees(day=0)
+        jump.fill("15")
+        self.page.get_by_role("button", name="Go", exact=True).click()
+        expect(self.tid("summary-day")).to_have_text("15")
+        self.is_present()
+
+    def test_what_we_know_now_and_what_was_known_then(self):
+        revised()
+        self.opened()
+        self.look_back(5)
+        now = self.page.get_by_label("what we know now")
+        then = self.page.get_by_label("what was known that day")
+        expect(now).to_be_checked()
+        expect(self.page.locator("#past")).to_contain_text("As we know it now, with what was reported later")
+        self.agrees(day=5)
+        self.assertEqual(self.rows(), ["exposure-d1/A1", "exposure-d2/A1"])
+        expect(self.tid("exposure-d1/A1-state")).to_have_text("exploited")
+        then.check()
+        self.wait_rows(["d1/A1"])
+        self.agrees(day=5, then=True)
+        expect(self.tid("exposure-d1/A1-state")).to_have_text("open")
+        expect(self.page.locator("#past")).to_contain_text("As it was known that day, without what was reported later")
+        expect(then).to_be_focused()
+        self.assertEqual(self.counts()["heron"][:3], [1, 0, 0])
+        self.tid("exposures-ecosystem").select_option("heron")      # the choice stays with the filter, a refresh and another day
+        self.agrees("heron", day=5, then=True)
+        self.tid("dashboard-refresh").click()
+        self.agrees("heron", day=5, then=True)
+        self.page.get_by_role("button", name="Day before").click()
+        expect(self.page.locator("#past")).to_contain_text("end of day 4")
+        self.agrees("heron", day=4, then=True)
+        expect(then).to_be_checked()
+        now.check()
+        self.agrees("heron", day=4)
+        expect(now).to_be_checked()
+        then.check()
+        self.agrees("heron", day=4, then=True)
+        self.page.get_by_role("button", name="Back to the present").click()
+        expect(self.tid("summary-day")).to_have_text("20")
+        self.agrees("heron")
+        self.look_back(5)                                           # the present has forgotten the choice
+        expect(now).to_be_checked()
+        self.agrees("heron", day=5)
+
+    def test_accepted_risk_is_shown_and_not_urgent(self):
+        small_fleet()
+        accept("d1", "A1", 12, 10)
+        accept("d1", "A2", 40, 10)
+        accept("d2", "A3", 11, 10)
+        self.opened()
+        self.agrees()
+        self.assertEqual([self.tid(f"exposure-{i}-state").inner_text() for i in ("d1/A1", "d1/A2", "d1/A3", "d2/A3")],
+                         ["open", "exploited", "open", "open"])
+        for i, day in (("d1/A1", 12), ("d1/A2", 40), ("d2/A3", 11)):
+            expect(self.tid(f"exposure-{i}")).to_contain_text(f"risk accepted until day {day}")
+        self.assertNotIn("accepted", self.tid("exposure-d1/A3").inner_text())
+        expect(self.page.locator("#verdict")).to_have_text("The risk of all that is exploited is accepted for now")
+        expect(self.page.locator("#urgent-note")).to_contain_text("Left out: 1 exploited with the risk accepted")
+        expect(self.page.locator("#urgent-table")).to_be_hidden()
+        self.assertEqual(self.counts(), {"plain": [0, 0, 0], "wren": [2, 0, 0, 1], "heron": [1, 0, 0, 1], "crane": [1, 1, 0, 1]})
+        call("POST", "/releases", FEED, {"package": "later", "version": "1.0.0", "day": 13})
+        self.tid("dashboard-refresh").click()                       # the acceptance of A1 has ended
+        expect(self.page.locator("#urgent-rows > *")).to_have_count(1)
+        expect(self.tid("exposure-d1/A1-state")).to_have_text("overdue")
+        expect(self.page.locator("#verdict")).to_have_text("Some exposures are past their fix-by day")
+
     def test_after_taking_over_an_older_service(self):
         """The document of a real stage-2 service, exported on day 6: nothing before that day can be read."""
         export = pathlib.Path(__file__).parent.parent / "contract" / "stage-2-export.json"
@@ -566,20 +663,20 @@ class Dashboard(unittest.TestCase):
         self.opened()
         self.agrees()
         self.page.get_by_role("button", name="Look at an earlier day").click()
-        self.page.get_by_label("Day", exact=True).fill("3")
-        self.page.get_by_label("Day", exact=True).press("Enter")
+        self.page.locator("#day").fill("3")
+        self.page.locator("#day").press("Enter")
         expect(self.page.locator("#day-error")).to_contain_text("Day 3 cannot be read")
         self.is_present()
         self.agrees()
         release("crane", "later", day=8)
         self.tid("dashboard-refresh").click()
         expect(self.tid("summary-day")).to_have_text("8")
-        self.page.get_by_label("Day", exact=True).fill("6")
-        self.page.get_by_label("Day", exact=True).press("Enter")
+        self.page.locator("#day").fill("6")
+        self.page.locator("#day").press("Enter")
         expect(self.page.locator("#past")).to_contain_text("end of day 6")
         self.agrees(day=6)
         self.page.get_by_role("button", name="Day before").click()
-        expect(self.page.locator("#past")).to_contain_text("Day 5 cannot be read")
+        expect(self.page.locator("#jump-error")).to_contain_text("Day 5 cannot be read")
         expect(self.page.locator("#past")).to_contain_text("end of day 6")
         self.agrees(day=6)
         self.page.get_by_role("button", name="Day after").click()
@@ -721,6 +818,17 @@ class Dashboard(unittest.TestCase):
                 self.look_back(8)
                 expect(self.page.locator("#urgent-rows > *")).to_have_count(1)
                 self.shoot("14-the-past-full")
+                revised()
+                self.opened()
+                self.look_back(5)
+                self.page.get_by_label("what was known that day").check()
+                self.wait_rows(["d1/A1"])
+                self.shoot("15-as-it-was-known-full")
+                small_fleet()
+                accept("d1", "A1", 12, 10)
+                self.opened()
+                expect(self.page.locator("#urgent-rows > *")).to_have_count(1)
+                self.shoot("16-accepted-risk-full")
 
 
 # Every visible text against the first opaque background behind it: 4.5 to 1, or 3 to 1 when large.
