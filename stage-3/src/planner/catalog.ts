@@ -1,6 +1,7 @@
 import { compareVersions, ecosystemOf } from '../versions/index.ts';
-import type { Ecosystem, PackageKey } from '../versions/index.ts';
-import type { PlanAdvisory, PlanDeployment, PlanInput, PlanRelease, Requirement } from './types.ts';
+import type { PackageKey, Range } from '../versions/index.ts';
+import { Profile } from './profile.ts';
+import type { PlanAdvisory, PlanDeployment, PlanInput, PlanRelease } from './types.ts';
 
 /** An advisory with its ranges as positions in its package's releases, oldest first. */
 export interface Hazard {
@@ -15,9 +16,10 @@ export interface Hazard {
   awaited: boolean;
 }
 
-/** A release's requirement: the package, and the part of its releases that is in the range, from
- * the first position up to, but excluding, the last. */
-export interface Need { name: PackageKey; from: number; to: number }
+/** What the releases of one package ask of another, by release: the part of its releases that is
+ * in the range, from one position up to, but excluding, the other. Everything where a release
+ * asks nothing. */
+export interface Link { from: Int32Array; to: Int32Array; asks: Uint8Array }
 
 /** A package's releases and the advisories about it. */
 export interface Shelf {
@@ -27,18 +29,26 @@ export interface Shelf {
   releases: readonly PlanRelease[];
   position: ReadonlyMap<string, number>;
   hazards: Hazard[];
-  /** What each release requires. */
-  needs: (readonly Need[])[];
+  /** What its releases require, by package. */
+  links: Map<PackageKey, Link>;
   /** For a running release, see `closers`; filled in when asked for. */
   closers: Map<number, Uint8Array>;
   /** For a running release, those a plan may move to, the newest first; filled in when asked for. */
   newer: Map<number, readonly number[]>;
 }
 
+/** What the planner knows about a fleet, apart from the day. */
+export interface Catalogue {
+  shelves: ReadonlyMap<PackageKey, Shelf>;
+  /** What can be upgraded together where this runs. */
+  profileOf(packages: ReadonlyMap<PackageKey, string>): Profile;
+}
+
+const NO_LIMIT = 2 ** 30;
+
 /** The position of the first release that is not older than `version`. */
-function lowerBound(
-  ecosystem: Ecosystem, releases: readonly PlanRelease[], version: string,
-): number {
+function lowerBound({ name, releases }: Shelf, version: string): number {
+  const ecosystem = ecosystemOf(name);
   let low = 0;
   let high = releases.length;
   while (low < high) {
@@ -49,15 +59,12 @@ function lowerBound(
   return low;
 }
 
-/** The oldest release newer than the one at `running` that the advisory leaves free, that is
- * not yanked and that `accept` takes; or -1. */
-export function firstFree(
-  shelf: Shelf, hazard: Hazard, running: number, accept?: (at: number) => boolean,
-): number {
-  for (let at = running + 1; at < shelf.releases.length; at += 1) {
-    if (hazard.covers[at] === 0 && !shelf.releases[at]!.yanked && (!accept || accept(at))) return at;
-  }
-  return -1;
+/** The releases inside a range, as the first position and the first one after it. */
+function inside(shelf: Shelf, { introduced, fixed }: Range): [from: number, to: number] {
+  return [
+    introduced === null ? 0 : lowerBound(shelf, introduced),
+    fixed === null ? shelf.releases.length : lowerBound(shelf, fixed),
+  ];
 }
 
 /** 1 for each release that a plan may upgrade to from the one at `running` and that closes an
@@ -86,6 +93,18 @@ export function closers(shelf: Shelf, running: number): Uint8Array {
   return closing;
 }
 
+/** Every release that a plan may move to from the running one, the newest first. */
+export function allNewer(shelf: Shelf, running: number): readonly number[] {
+  const known = shelf.newer.get(running);
+  if (known) return known;
+  const newer: number[] = [];
+  for (let at = shelf.releases.length - 1; at > running; at -= 1) {
+    if (!shelf.releases[at]!.yanked) newer.push(at);
+  }
+  shelf.newer.set(running, newer);
+  return newer;
+}
+
 /** Whether a plan for `day` may upgrade the deployment. */
 export function isOpen(deployment: PlanDeployment, day: number): boolean {
   return deployment.windows.includes(day % 7)
@@ -101,89 +120,119 @@ export function hazardsOf(shelves: ReadonlyMap<PackageKey, Shelf>): Map<string, 
   return hazards;
 }
 
-function needOf(shelf: Shelf | undefined, { package: name, range }: Requirement): Need {
-  if (!shelf) return { name, from: 0, to: 0 };
-  const ecosystem = ecosystemOf(name);
-  const { introduced, fixed } = range;
-  return {
-    name,
-    from: introduced === null ? 0 : lowerBound(ecosystem, shelf.releases, introduced),
-    to: fixed === null ? shelf.releases.length : lowerBound(ecosystem, shelf.releases, fixed),
-  };
+/** A fleet's catalogue, with what it was made from. Releases and yanks only ever grow in
+ * number, so their counts tell whether it still holds; advisories are brought up to date. */
+class FleetCatalogue implements Catalogue {
+  readonly shelves = new Map<PackageKey, Shelf>();
+  readonly #stamp: string;
+  readonly #hazards: (Hazard | null)[] = [];
+  readonly #profiles = new Map<string, Profile>();
+  readonly #profileOf = new WeakMap<ReadonlyMap<PackageKey, string>, Profile>();
+
+  constructor(input: PlanInput, stamp: string) {
+    this.#stamp = stamp;
+    for (const [name, releases] of input.releases) {
+      this.shelves.set(name, {
+        name,
+        shared: ecosystemOf(name) !== 'plain',
+        releases: [...releases],
+        position: new Map(releases.map((release, at) => [release.version, at])),
+        hazards: [],
+        links: new Map(),
+        closers: new Map(),
+        newer: new Map(),
+      });
+    }
+    for (const shelf of this.shelves.values()) this.#link(shelf);
+  }
+
+  holds(stamp: string): boolean {
+    return this.#stamp === stamp;
+  }
+
+  #link({ releases, links }: Shelf): void {
+    releases.forEach(({ requires }, at) => {
+      for (const { package: name, range } of requires) {
+        let link = links.get(name);
+        if (!link) {
+          const count = releases.length;
+          link = { from: new Int32Array(count), to: new Int32Array(count).fill(NO_LIMIT), asks: new Uint8Array(count) };
+          links.set(name, link);
+        }
+        const required = this.shelves.get(name);
+        [link.from[at], link.to[at]] = required ? inside(required, range) : [0, 0];
+        link.asks[at] = 1;
+      }
+    });
+  }
+
+  /** Takes in new advisories, and those told again with their day of exploitation. */
+  update(advisories: ReadonlyMap<string, PlanAdvisory>): void {
+    let index = -1;
+    for (const advisory of advisories.values()) {
+      index += 1;
+      const known = this.#hazards[index];
+      if (known?.advisory === advisory) continue;
+      if (known && known.advisory.advisory_id === advisory.advisory_id) {
+        known.advisory = advisory;
+        continue;
+      }
+      const shelf = this.shelves.get(advisory.package);
+      if (!shelf) continue;
+      const hazard = hazardOf(shelf, advisory, index);
+      this.#hazards[index] = hazard;
+      shelf.hazards.push(hazard);
+      shelf.closers.clear();
+    }
+  }
+
+  profileOf(packages: ReadonlyMap<PackageKey, string>): Profile {
+    let profile = this.#profileOf.get(packages);
+    if (profile) return profile;
+    let key = '';
+    for (const [name, version] of packages) key += `${name} ${version} `;
+    profile = this.#profiles.get(key);
+    if (!profile) {
+      const shelves = [...packages.keys()].map((name) => this.shelves.get(name)!);
+      const running = shelves.map((shelf) => shelf.position.get(packages.get(shelf.name)!)!);
+      this.#profiles.set(key, profile = new Profile(shelves, running));
+    }
+    this.#profileOf.set(packages, profile);
+    return profile;
+  }
 }
 
-/** The shelves, and what the planner finds out about what deployments run, by what they run. */
-export interface Catalogue {
-  shelves: ReadonlyMap<PackageKey, Shelf>;
-  profiles: Map<string, unknown>;
+function hazardOf(shelf: Shelf, advisory: PlanAdvisory, index: number): Hazard {
+  const count = shelf.releases.length;
+  const covers = new Uint8Array(count);
+  let endless = false;
+  for (const range of advisory.ranges) {
+    const [from, to] = inside(shelf, range);
+    if (from < to) covers.fill(1, from, to);
+    endless ||= range.fixed === null;
+  }
+  const runs: number[] = [];
+  for (let at = 0; at < count; at += 1) {
+    if (covers[at] !== (runs.length & 1)) runs.push(at);
+  }
+  if (runs.length & 1) runs.push(count);
+  return { advisory, index, covers, runs, awaited: covers[count - 1] === 1 && !endless };
 }
 
-const kept = new WeakMap<object, Catalogue>();
+/** Keyed by the fleet's deployments: a reset or an import brings a new fleet, so nothing found
+ * out about one is used for another. */
+const catalogues = new WeakMap<ReadonlyMap<string, PlanDeployment>, FleetCatalogue>();
 
-/** What is found out about running releases holds until a release or a yank is added to the
- * fleet's. Both only ever grow in number, and another fleet has another map of deployments. */
-const found = new WeakMap<object, { releases: number; yanks: number; profiles: Map<string, unknown> }>();
-
-function profilesOf({ deployments, releases: byPackage }: PlanInput): Map<string, unknown> {
+export function catalogue(input: PlanInput): Catalogue {
   let releases = 0;
   let yanks = 0;
-  for (const all of byPackage.values()) {
+  for (const all of input.releases.values()) {
     releases += all.length;
     for (const { yanked } of all) if (yanked) yanks += 1;
   }
-  const known = found.get(deployments);
-  if (known?.releases === releases && known.yanks === yanks) return known.profiles;
-  const profiles = new Map<string, unknown>();
-  found.set(deployments, { releases, yanks, profiles });
-  return profiles;
-}
-
-/** The catalogue of the input's state. It does not depend on the day, so it is made once for a
- * state. */
-export function catalogue(input: PlanInput): Catalogue {
-  const known = kept.get(input.state);
-  if (known) return known;
-  const shelves = new Map<PackageKey, Shelf>();
-  for (const [name, releases] of input.releases) {
-    shelves.set(name, {
-      name,
-      shared: ecosystemOf(name) !== 'plain',
-      releases,
-      position: new Map(releases.map((release, at) => [release.version, at])),
-      hazards: [],
-      needs: [],
-      closers: new Map(),
-      newer: new Map(),
-    });
-  }
-  for (const shelf of shelves.values()) {
-    shelf.needs = shelf.releases.map(({ requires }) =>
-      requires.map((required) => needOf(shelves.get(required.package), required)));
-  }
-  let index = -1;
-  for (const advisory of input.advisories.values()) {
-    index += 1;
-    const shelf = shelves.get(advisory.package);
-    if (!shelf) continue;
-    const ecosystem = ecosystemOf(advisory.package);
-    const count = shelf.releases.length;
-    const covers = new Uint8Array(count);
-    let endless = false;
-    for (const { introduced, fixed } of advisory.ranges) {
-      const from = introduced === null ? 0 : lowerBound(ecosystem, shelf.releases, introduced);
-      const to = fixed === null ? count : lowerBound(ecosystem, shelf.releases, fixed);
-      if (from < to) covers.fill(1, from, to);
-      endless ||= fixed === null;
-    }
-    const runs: number[] = [];
-    for (let at = 0; at < count; at += 1) {
-      if (covers[at] !== (runs.length & 1)) runs.push(at);
-    }
-    if (runs.length & 1) runs.push(count);
-    const awaited = covers[count - 1] === 1 && !endless;
-    shelf.hazards.push({ advisory, index, covers, runs, awaited });
-  }
-  const made = { shelves, profiles: profilesOf(input) };
-  kept.set(input.state, made);
-  return made;
+  const stamp = `${input.releases.size} ${releases} ${yanks}`;
+  let known = catalogues.get(input.deployments);
+  if (!known?.holds(stamp)) catalogues.set(input.deployments, known = new FleetCatalogue(input, stamp));
+  known.update(input.advisories);
+  return known;
 }

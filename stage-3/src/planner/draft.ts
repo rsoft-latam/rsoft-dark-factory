@@ -1,12 +1,12 @@
-import { isOpen } from './catalog.ts';
+import { allNewer, isOpen } from './catalog.ts';
 import type { Catalogue, Shelf } from './catalog.ts';
-import { Effort, Site, allNewer } from './site.ts';
-import type { Move } from './site.ts';
+import { Site } from './site.ts';
+import type { Effort, Move } from './site.ts';
 import type { PlanDeployment, PlanInput, Upgrade } from './types.ts';
 
-/** The steps the searches of one plan may take together. Generated quarters need a few
+/** The steps that the searches for sets may take in one plan. Generated quarters need a few
  * hundred; only requirements made to be difficult come near. */
-const STEPS = 30_000;
+export const STEPS = 5_000;
 
 /** A plan being made: counts the slots its upgrades take (stage 2, Plans) and knows what is
  * moved on every deployment, so that rule 3 can be asked of any further move. */
@@ -67,36 +67,61 @@ export class Draft {
   }
 
   /** Rule 4: while a slot is left, closes whatever a set of upgrades of one deployment can still
-   * close, with few upgrades where it can. One pass is enough: what was not possible or too dear for
-   * a deployment stays so, because later upgrades use up at least the slots they save it. */
-  fill(input: PlanInput): void {
-    const effort = new Effort(STEPS);
-    for (const deployment of input.deployments.values()) {
-      if (this.left <= 0) break;
-      if (!isOpen(deployment, input.day)) continue;
-      const site = this.site(deployment);
+   * close. Single upgrades come first, for every deployment: they need no search. Then sets,
+   * the deployments that run least first, so that one that is hard to search takes nothing from
+   * those that are not. What steps run out for today is searched on with the next plan.
+   *
+   * One pass is enough: what was not possible or too dear for a deployment stays so, because
+   * later upgrades use up at least the slots they save it. */
+  fill(input: PlanInput, steps = STEPS): void {
+    const open = [...input.deployments.values()]
+      .filter((deployment) => isOpen(deployment, input.day))
+      .map((deployment) => this.site(deployment));
+    for (const site of open) {
+      if (this.left <= 0) return;
       for (const { index, closing } of site.closable()) {
-        if (this.left <= 0) break;
-        if (site.moved[index] !== -1) continue;
-        const moves = this.#close(site, index, closing, effort);
-        if (moves) this.add(site, moves);
+        const shelf = site.shelves[index]!;
+        const singles = site.singles(index).filter((to) => closing[to] === 1);
+        const joins = singles.findLast((to) => this.cost([{ shelf, to }]) === 0);
+        const to = joins ?? singles.at(-1);
+        if (to !== undefined && this.affords([{ shelf, to }])) this.add(site, [{ shelf, to }]);
       }
     }
-    effort.report(input.day);
+    const effort = { left: steps };
+    let unclear = 0;
+    for (const site of open.sort((a, b) => a.shelves.length - b.shelves.length)) {
+      if (this.left <= 1) break;
+      if (!this.#fillSets(site, effort)) unclear += 1;
+    }
+    report(input.day, unclear);
   }
 
-  #close(site: Site, index: number, closing: Uint8Array, effort: Effort): Move[] | null {
-    const targets: number[] = [];
-    for (const to of site.reachable(index, effort).toReversed()) {
-      if (closing[to] === 0) continue;
-      const set = site.anySet(index, to, effort);
-      if (set && site.count === 0 && this.affords(set)) return [...set];
-      targets.push(to);
+  /** False when the steps did not suffice to tell whether there is another set. */
+  #fillSets(site: Site, effort: Effort): boolean {
+    let isClear = true;
+    for (const { index, closing } of site.closable()) {
+      const reachable: number[] = [];
+      let moves: readonly Move[] | null = null;
+      for (const to of allNewer(site.shelves[index]!, site.running[index]!)) {
+        if (closing[to] === 0 || moves) continue;
+        const set = site.anySet(index, to, effort);
+        if (set === undefined) isClear = false;
+        if (!set) continue;
+        if (site.count === 0 && this.affords(set)) moves = set;
+        else reachable.push(to);
+      }
+      for (const to of reachable) {
+        moves ??= site.complete(index, to, site.shelves.length, allNewer, effort, this.affords);
+      }
+      if (moves) this.add(site, moves);
+      if (effort.left <= 0) isClear = false;
     }
-    for (const to of targets) {
-      const moves = site.complete(index, to, site.shelves.length, allNewer, effort, this.affords);
-      if (moves) return moves;
-    }
-    return null;
+    return isClear;
   }
+}
+
+/** Says in the log when rule 4 could not be shown to the end. */
+export function report(day: number, deployments: number): void {
+  if (deployments === 0) return;
+  console.log(`plan for day ${day}: the search for rule 4 was cut off for ${deployments} deployments`);
 }

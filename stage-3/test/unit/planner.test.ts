@@ -244,6 +244,59 @@ test('rules 3 and 4 hold where releases require each other, against every possib
   }
 });
 
+test('deployments that are hard to search take nothing from those that are not', (context) => {
+  const log = context.mock.method(console, 'log', () => {});
+  const next = random(3);
+  const hard = Array.from({ length: 24 }, (_, i) => `wren/h${i}`);
+  const texts = Array.from({ length: 24 }, (_, i) => `1.${i}.0`);
+  const requires: Record<string, Requirement[]> = {
+    'wren/client 1.0.0': [{ package: 'wren/easy', range: { introduced: null, fixed: '1.1.0' } }],
+    'wren/client 1.1.0': [{ package: 'wren/easy', range: { introduced: '1.1.0', fixed: null } }],
+  };
+  // Around a ring, every release but the first asks for a part of the releases of the next ten.
+  hard.forEach((name, i) => texts.forEach((text, at) => {
+    if (at === 0) return;
+    requires[`${name} ${text}`] = Array.from({ length: 10 }, (_, j) => {
+      const from = 1 + next(12);
+      return { package: hard[(i + j + 1) % hard.length]!, range: { introduced: `1.${from}.0`, fixed: `1.${from + 11}.0` } };
+    });
+  }));
+  const told = input({
+    day: 0, slots: 1000,
+    releases: {
+      ...Object.fromEntries(hard.map((name) => [name, texts])),
+      'wren/single': ['1.0.0', '1.1.0'], 'wren/easy': ['1.0.0', '1.1.0'], 'wren/client': ['1.0.0', '1.1.0'],
+    },
+    requires,
+    advisories: ['wren/single', 'wren/easy', ...hard].flatMap((name) => [
+      { advisory_id: `${name.slice(5)}-old`, package: name, ranges: below('1.1.0'), severity: 10 },
+      // What closes the one opens a worse one: only rule 4 asks for these upgrades.
+      { advisory_id: `${name.slice(5)}-new`, package: name, ranges: [{ introduced: '1.1.0', fixed: null }], severity: 100 },
+    ]),
+    deployments: [
+      ...Array.from({ length: 60 }, (_, i) => ({
+        id: `a${i}`, runs: Object.fromEntries(hard.map((name) => [name, texts[next(3)]!])),
+      })),
+      { id: 'b', runs: { 'wren/single': '1.0.0' } },
+      { id: 'c', runs: { 'wren/easy': '1.0.0', 'wren/client': '1.0.0' } },
+    ],
+  });
+  for (const policy of [plan, quickPlan, startingPlan]) {
+    const made = policy({ ...told, state: {}, deployments: new Map(told.deployments) });
+    const of = (id: string): number => made.filter((one) => one.deployment_id === id).length;
+    assert.deepEqual([of('b'), of('c')], [1, 2], policy.name);
+  }
+  for (const { arguments: [line] } of log.mock.calls) assert.match(line, /rule 4 was cut off for \d+ deployments/);
+});
+
+test('a quick plan for the same open deployments and state is the same array', () => {
+  const told = bundle(3);
+  const first = quickPlan({ ...told, day: 3 });
+  assert.equal(quickPlan({ ...told, day: 10 }), first);
+  assert.notEqual(quickPlan({ ...told, day: 10, state: {} }), first);
+  assert.notEqual(quickPlan({ ...told, day: 10, slots: 2 }), first);
+});
+
 /** The example of stage 3, Plans. */
 const bundle = (slots: number): PlanInput => {
   const needs = (introduced: string | null, fixed: string | null): Requirement[] =>

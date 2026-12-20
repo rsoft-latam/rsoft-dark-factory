@@ -1,12 +1,11 @@
-import { catalogue, hazardsOf, isOpen } from './catalog.ts';
+import { allNewer, catalogue, hazardsOf, isOpen } from './catalog.ts';
 import type { Hazard } from './catalog.ts';
-import { Draft } from './draft.ts';
-import { Effort, allNewer } from './site.ts';
+import { Draft, STEPS, report } from './draft.ts';
 import type { Choices, Move, Site } from './site.ts';
 import type { PlanExposure, PlanInput, Upgrade } from './types.ts';
 
-/** The steps its searches may take together. */
-const STEPS = 30_000;
+/** The steps that looking for a set for one exposure may take, next to what the plan has. */
+const STEPS_FOR_ONE = 500;
 
 const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -42,12 +41,12 @@ export function startingPlan(input: PlanInput): Upgrade[] {
     || byCodeUnit(a.exposure.deployment_id, b.exposure.deployment_id)
     || byCodeUnit(a.exposure.advisory_id, b.exposure.advisory_id));
 
-  const effort = new Effort(STEPS);
+  const search = new Search(listed);
   for (;;) {
     while (walk(draft, listed)) { /* Again, as long as a walk adds an upgrade. */ }
-    const set = firstSet(draft, listed, effort);
+    const set = firstSet(draft, listed, search);
     if (!set) {
-      effort.report(day);
+      report(day, search.unclear.size);
       return draft.upgrades;
     }
     draft.add(set.site, set.moves);
@@ -79,32 +78,70 @@ function single(draft: Draft, { site, index, hazard }: Entry): Move | null {
   return null;
 }
 
+/** The steps of the searches for sets in one plan. */
+class Search {
+  readonly #listed: readonly Entry[];
+  readonly #reaching = { left: STEPS };
+  #isExplored = false;
+  /** For the sets that the slots and the upgrades made leave possible. */
+  readonly fitting = { left: STEPS };
+  /** The deployments for which the steps did not suffice. */
+  readonly unclear = new Set<Site>();
+
+  constructor(listed: readonly Entry[]) {
+    this.#listed = listed;
+  }
+
+  /** Whether some set moves the package to the release, the slots and the upgrades made aside. */
+  reaches(site: Site, index: number, to: number): boolean {
+    let set = site.anySet(index, to, this.#reaching);
+    if (set === undefined && !this.#isExplored) {
+      this.#explore();
+      set = site.anySet(index, to, this.#reaching);
+    }
+    if (set === undefined) this.unclear.add(site);
+    return Boolean(set);
+  }
+
+  /** When the steps ran out on the first deployments of the list, gives as many again to those
+   * that run least, so that one that is hard to search takes nothing from those that are not. */
+  #explore(): void {
+    this.#isExplored = true;
+    const again = { left: STEPS };
+    const sites = [...new Set(this.#listed.map(({ site }) => site))];
+    for (const site of sites.sort((a, b) => a.shelves.length - b.shelves.length)) {
+      for (const { index, closing } of site.closable()) {
+        closing.forEach((closes, to) => { if (closes === 1) site.anySet(index, to, again); });
+      }
+    }
+  }
+}
+
 /** The first exposure that a set of upgrades closes, with the fewest upgrades that do. */
 function firstSet(
-  draft: Draft, listed: readonly Entry[], effort: Effort,
+  draft: Draft, listed: readonly Entry[], search: Search,
 ): { site: Site; moves: Move[] } | null {
   for (const entry of listed) {
     const { site, index } = entry;
     if (site.moved[index] !== -1 || entry.isHopeless) continue;
     if (draft.left <= 0 && !draft.moving.has(site.shelves[index]!)) continue;
-    const targets = site.reachable(index, effort).filter((to) => entry.hazard.covers[to] === 0);
+    const targets = allNewer(site.shelves[index]!, site.running[index]!).toReversed()
+      .filter((to) => entry.hazard.covers[to] === 0 && search.reaches(site, index, to));
+    const own = { left: Math.min(search.fitting.left, STEPS_FOR_ONE) };
+    const given = own.left;
     // Whether there is any set at all is the shorter question, and mostly the answer is no.
     const some = (most: number): Move[] | null => {
       for (const to of targets) {
-        const moves = site.complete(index, to, most, oldestFirst, effort, draft.affords);
+        const moves = site.complete(index, to, most, oldestFirst, own, draft.affords);
         if (moves) return moves;
       }
       return null;
     };
-    const any = some(site.shelves.length);
-    if (any) {
-      for (let most = 2; most < any.length; most += 1) {
-        const fewer = some(most);
-        if (fewer) return { site, moves: fewer };
-      }
-      return { site, moves: any };
-    }
-    if (effort.isSpent) return null;
+    let found = targets.length > 0 ? some(site.shelves.length) : null;
+    for (let most = 2; found && most < found.length; most += 1) found = some(most) ?? found;
+    search.fitting.left -= given - own.left;
+    if (found) return { site, moves: found };
+    if (targets.length > 0 && own.left <= 0) search.unclear.add(site);
     entry.isHopeless = true;
   }
   return null;

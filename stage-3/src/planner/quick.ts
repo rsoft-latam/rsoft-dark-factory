@@ -27,14 +27,34 @@ interface Ranking {
  * outlives its own. */
 const rankings = new WeakMap<ReadonlyMap<string, PlanDeployment>, Ranking>();
 
+/** The plans made for a state, by slots and open deployments. */
+const plans = new WeakMap<object, Map<string, Upgrade[]>>();
+
+/** The steps that the search for rule 4 may take in one quick plan; see `Draft.fill`. */
+const STEPS = 400;
+
 /** A plan for when many are asked for at once. It keeps to the same rules and ranks upgrades by
  * the loss they are expected to save in a week on the deployments open that day, without
  * weighing today's windows against later ones. The ranking may be older than the state, but
  * whether an upgrade is allowed, and whether an exposure could still be closed, is always
  * decided on the state as it is. */
 export function quickPlan(input: PlanInput): Upgrade[] {
+  if (input.slots <= 0) return [];
+  // Within a state, a plan depends on the day only by the deployments that are open: what may
+  // be upgraded is the same, and so is the plan, as the same array.
+  let key = `${input.slots}`;
+  for (const deployment of input.deployments.values()) {
+    if (isOpen(deployment, input.day)) key += ` ${deployment.deployment_id}`;
+  }
+  let made = plans.get(input.state);
+  if (!made) plans.set(input.state, made = new Map());
+  let plan = made.get(key);
+  if (!plan) made.set(key, plan = makePlan(input));
+  return plan;
+}
+
+function makePlan(input: PlanInput): Upgrade[] {
   const { day, slots, deployments } = input;
-  if (slots <= 0) return [];
   const { jobs } = rankingFor(input);
   const known = catalogue(input);
   const { shelves } = known;
@@ -59,7 +79,7 @@ export function quickPlan(input: PlanInput): Upgrade[] {
   });
   const draft = new Draft(slots, known);
   pick(draft, candidates, saving, () => true);
-  draft.fill(input);
+  draft.fill(input, STEPS);
   return draft.upgrades;
 }
 

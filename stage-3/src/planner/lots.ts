@@ -1,6 +1,6 @@
 import type { PackageKey } from '../versions/index.ts';
 import { isOpen } from './catalog.ts';
-import { Effort, Site } from './site.ts';
+import { Site } from './site.ts';
 import type { Choices, Move } from './site.ts';
 import type { Catalogue, Shelf } from './catalog.ts';
 import { forecast } from './forecast.ts';
@@ -58,7 +58,7 @@ export interface Offer {
 const CHOICES = 6;
 const MOST_MOVES = 5;
 /** The steps the search for sets may take together. */
-const STEPS = 60_000;
+const STEPS = 20_000;
 
 /** Running totals over the days up to a horizon, each day faded: entry `n` is the sum of the
  * first `n` days. */
@@ -152,7 +152,7 @@ export function lots(
     return sum;
   };
 
-  const effort = new Effort(STEPS);
+  const effort = { left: STEPS };
   const found = new Map<string, { moves: readonly Move[]; members: PlanDeployment[] }>();
   const propose = (deployment: PlanDeployment, moves: readonly Move[]): void => {
     const sorted = [...moves].sort((a, b) => (a.shelf.name < b.shelf.name ? -1 : 1));

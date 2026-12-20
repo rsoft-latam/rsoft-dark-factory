@@ -6,7 +6,6 @@ import { Draft } from './draft.ts';
 import { lots } from './lots.ts';
 import type { Lot, Offer, Outlook } from './lots.ts';
 import { pick } from './pick.ts';
-import { Effort } from './site.ts';
 import type { Choices, Move } from './site.ts';
 import type { PlanInput, Upgrade } from './types.ts';
 
@@ -64,7 +63,7 @@ export function plan(input: PlanInput): Upgrade[] {
  * their slots are paid for. */
 function join(input: PlanInput, draft: Draft, { saving, choicesFor }: Offer): void {
   if (draft.moving.size === 0) return;
-  const effort = new Effort(JOIN_STEPS);
+  const effort = { left: JOIN_STEPS };
   const isFree = (moves: readonly Move[]): boolean => draft.cost(moves) === 0;
   for (const deployment of input.deployments.values()) {
     if (!isOpen(deployment, input.day)) continue;
