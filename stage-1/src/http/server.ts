@@ -1,0 +1,45 @@
+/** The HTTP server: receives requests whole, and sends their replies. */
+import { createServer } from "node:http";
+import type { IncomingMessage, Server, ServerResponse } from "node:http";
+import type { Service } from "../service/service.ts";
+import { respond } from "./app.ts";
+import type { Reply } from "./app.ts";
+import { receive } from "./request.ts";
+
+const FAILED: Reply = {
+  status: 500,
+  text: JSON.stringify({ error: { code: "internal_error", message: "the service failed" } }),
+};
+
+export function createHttpServer(service: Service): Server {
+  const server = createServer((message, response) => {
+    handle(service, message, response).catch((error: unknown) => {
+      console.error("connection lost:", error);
+      response.destroy();
+    });
+  });
+  // Clients reuse connections. Closing an idle one early can meet a request already on its way.
+  server.keepAliveTimeout = 120_000;
+  return server;
+}
+
+async function handle(service: Service, message: IncomingMessage, response: ServerResponse) {
+  const request = await receive(message);
+  let reply: Reply;
+  try {
+    reply = respond(service, request);
+  } catch (error) {
+    console.error(`${message.method} ${message.url} failed:`, error);
+    reply = FAILED;
+  }
+  if (reply.text === "") {
+    response.writeHead(reply.status).end();
+    return;
+  }
+  const bytes = Buffer.from(reply.text);
+  response.writeHead(reply.status, {
+    "Content-Type": "application/json",
+    "Content-Length": bytes.length,
+  });
+  response.end(bytes);
+}
