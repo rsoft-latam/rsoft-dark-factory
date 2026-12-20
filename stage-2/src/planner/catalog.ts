@@ -1,6 +1,6 @@
-import { parseVersion } from '../version.ts';
-import type { Version } from '../version.ts';
-import type { PlanAdvisory, PlanInput, PlanRelease } from './types.ts';
+import { compareVersions, ecosystemOf } from '../versions/index.ts';
+import type { Ecosystem, PackageKey } from '../versions/index.ts';
+import type { PlanAdvisory, PlanDeployment, PlanInput, PlanRelease } from './types.ts';
 
 /** An advisory with its ranges as positions in its package's releases, oldest first. */
 export interface Hazard {
@@ -11,46 +11,81 @@ export interface Hazard {
   covers: Uint8Array;
   /** The same as runs: the first position covered and the first one after it, in turn. */
   runs: number[];
-  /** The first position from which every release is covered, up to the newest; the number of
-   * releases when the newest is not covered. */
-  tail: number;
   /** Covers the newest release, but names a version not released yet that is free of it. */
   awaited: boolean;
 }
 
 /** A package's releases and the advisories about it. */
 export interface Shelf {
+  name: PackageKey;
+  /** Whether the upgrades to one version share a slot (stage 2, Plans). */
+  shared: boolean;
   releases: readonly PlanRelease[];
   position: ReadonlyMap<string, number>;
   hazards: Hazard[];
-}
-
-function older(a: Version, b: Version): boolean {
-  return a[0] !== b[0] ? a[0] < b[0] : a[1] !== b[1] ? a[1] < b[1] : a[2] < b[2];
+  /** For a running release, see `closers`; filled in when asked for. */
+  closers: Map<number, Uint8Array>;
 }
 
 /** The position of the first release that is not older than `version`. */
-function lowerBound(versions: readonly Version[], version: Version): number {
+function lowerBound(
+  ecosystem: Ecosystem, releases: readonly PlanRelease[], version: string,
+): number {
   let low = 0;
-  let high = versions.length;
+  let high = releases.length;
   while (low < high) {
     const middle = (low + high) >> 1;
-    if (older(versions[middle]!, version)) low = middle + 1;
+    if (compareVersions(ecosystem, releases[middle]!.version, version) < 0) low = middle + 1;
     else high = middle;
   }
   return low;
 }
 
-/** The oldest release newer than the one at `running` that the advisory leaves free, or -1. */
-export function firstFree({ covers, tail }: Hazard, running: number): number {
-  if (tail - 1 <= running) return -1;
-  let at = running + 1;
-  while (covers[at] === 1) at += 1;
-  return at;
+/** The oldest release newer than the one at `running` that the advisory leaves free, that is
+ * not yanked and that `accept` takes; or -1. */
+export function firstFree(
+  shelf: Shelf, hazard: Hazard, running: number, accept?: (at: number) => boolean,
+): number {
+  for (let at = running + 1; at < shelf.releases.length; at += 1) {
+    if (hazard.covers[at] === 0 && !shelf.releases[at]!.yanked && (!accept || accept(at))) return at;
+  }
+  return -1;
+}
+
+/** 1 for each release that a plan may upgrade to from the one at `running` and that closes an
+ * exposure of it. What is open for a deployment is every advisory that covers what it runs. */
+export function closers(shelf: Shelf, running: number): Uint8Array {
+  const known = shelf.closers.get(running);
+  if (known) return known;
+  const count = shelf.releases.length;
+  const change = new Int32Array(count + 1);
+  let open = 0;
+  for (const { covers, runs } of shelf.hazards) {
+    if (covers[running] === 0) continue;
+    open += 1;
+    for (let i = 0; i < runs.length; i += 2) {
+      change[runs[i]!]! += 1;
+      change[runs[i + 1]!]! -= 1;
+    }
+  }
+  const closing = new Uint8Array(count);
+  let covering = 0;
+  for (let at = 0; at < count; at += 1) {
+    covering += change[at]!;
+    if (at > running && covering < open && !shelf.releases[at]!.yanked) closing[at] = 1;
+  }
+  shelf.closers.set(running, closing);
+  return closing;
+}
+
+/** Whether a plan for `day` may upgrade the deployment. */
+export function isOpen(deployment: PlanDeployment, day: number): boolean {
+  return deployment.windows.includes(day % 7)
+    && !deployment.frozen.some(({ from, until }) => from <= day && day <= until);
 }
 
 /** The hazards by advisory id. */
-export function hazardsOf(shelves: ReadonlyMap<string, Shelf>): Map<string, Hazard> {
+export function hazardsOf(shelves: ReadonlyMap<PackageKey, Shelf>): Map<string, Hazard> {
   const hazards = new Map<string, Hazard>();
   for (const shelf of shelves.values()) {
     for (const hazard of shelf.hazards) hazards.set(hazard.advisory.advisory_id, hazard);
@@ -58,15 +93,22 @@ export function hazardsOf(shelves: ReadonlyMap<string, Shelf>): Map<string, Haza
   return hazards;
 }
 
-export function catalogue(input: PlanInput): Map<string, Shelf> {
-  const shelves = new Map<string, Shelf>();
-  const parsed = new Map<string, Version[]>();
+const kept = new WeakMap<object, Map<PackageKey, Shelf>>();
+
+/** The shelves of the input's state. They do not depend on the day, so they are made once for
+ * a state. */
+export function catalogue(input: PlanInput): ReadonlyMap<PackageKey, Shelf> {
+  const known = kept.get(input.state);
+  if (known) return known;
+  const shelves = new Map<PackageKey, Shelf>();
   for (const [name, releases] of input.releases) {
-    parsed.set(name, releases.map((release) => parseVersion(release.version)!));
     shelves.set(name, {
+      name,
+      shared: ecosystemOf(name) !== 'plain',
       releases,
       position: new Map(releases.map((release, at) => [release.version, at])),
       hazards: [],
+      closers: new Map(),
     });
   }
   let index = -1;
@@ -74,13 +116,13 @@ export function catalogue(input: PlanInput): Map<string, Shelf> {
     index += 1;
     const shelf = shelves.get(advisory.package);
     if (!shelf) continue;
-    const versions = parsed.get(advisory.package)!;
-    const count = versions.length;
+    const ecosystem = ecosystemOf(advisory.package);
+    const count = shelf.releases.length;
     const covers = new Uint8Array(count);
     let endless = false;
     for (const { introduced, fixed } of advisory.ranges) {
-      const from = introduced === null ? 0 : lowerBound(versions, parseVersion(introduced)!);
-      const to = fixed === null ? count : lowerBound(versions, parseVersion(fixed)!);
+      const from = introduced === null ? 0 : lowerBound(ecosystem, shelf.releases, introduced);
+      const to = fixed === null ? count : lowerBound(ecosystem, shelf.releases, fixed);
       if (from < to) covers.fill(1, from, to);
       endless ||= fixed === null;
     }
@@ -89,9 +131,9 @@ export function catalogue(input: PlanInput): Map<string, Shelf> {
       if (covers[at] !== (runs.length & 1)) runs.push(at);
     }
     if (runs.length & 1) runs.push(count);
-    let tail = count;
-    while (tail > 0 && covers[tail - 1] === 1) tail -= 1;
-    shelf.hazards.push({ advisory, index, covers, runs, tail, awaited: tail < count && !endless });
+    const awaited = covers[count - 1] === 1 && !endless;
+    shelf.hazards.push({ advisory, index, covers, runs, awaited });
   }
+  kept.set(input.state, shelves);
   return shelves;
 }
