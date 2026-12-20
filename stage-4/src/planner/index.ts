@@ -35,8 +35,13 @@ const SLOTS_PER_SHARED = 2;
 /** The steps the search for moves that cost nothing may take. */
 const JOIN_STEPS = 30_000;
 
-/** The day's plan: which upgrades to make with the slots available (spec §10). */
-export function plan(input: PlanInput): Upgrade[] {
+const never = (): boolean => false;
+
+/** The day's plan: which upgrades to make with the slots available (spec §10). Null when it gave
+ * up because the time had `expired`, which it asks between its parts. */
+export function plan(input: PlanInput): Upgrade[];
+export function plan(input: PlanInput, expired?: () => boolean): Upgrade[] | null;
+export function plan(input: PlanInput, expired = never): Upgrade[] | null {
   if (input.slots <= 0) return [];
   const known = catalogue(input);
   const { shelves } = known;
@@ -46,13 +51,18 @@ export function plan(input: PlanInput): Upgrade[] {
     (ahead === 0 ? input.slots : latest.get((input.day + ahead) % WEEK) ?? input.slots));
   const outlook = outlookFor(input, shelves, expected);
   const offer = lots(input, known, outlook);
+  if (expired()) return null;
   const draft = new Draft(input, known);
   const isOpenToday = ({ worth }: Lot, member: number): boolean => worth[member * outlook.days]! > 0;
   const winners = auction(offer.lots, expected.slice(0, outlook.days));
+  if (expired()) return null;
   pick(draft, winners.map(({ lot, bid }) => ({ lot, value: bid * lot.moves.length })), offer.saving, isOpenToday);
+  if (expired()) return null;
   join(input, draft, offer);
+  if (expired()) return null;
   draft.fill(input);
-  if (draft.left > 0) {
+  // From here on the plan keeps to the rules, so there is no need to give it up.
+  if (draft.left > 0 && !expired()) {
     // And then to what prevents the most: a slot not used today is lost.
     pick(draft, offer.lots.map((lot) => ({ lot, value: savedToday(lot, outlook.days) })), offer.saving, isOpenToday);
   }

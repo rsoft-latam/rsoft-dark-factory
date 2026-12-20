@@ -678,3 +678,15 @@ test('the starting policy: weight first, then ids by code unit, and the oldest c
     { deployment_id: 'b', package: 'plain/a', version: '1.10.0' },
   ]);
 });
+
+test('a plan whose time has expired is given up, and one with time left is as without a limit', () => {
+  const told = input({
+    day: 3, slots: 1,
+    releases: { 'plain/a': ['1.0.0', '1.1.0'] },
+    advisories: [{ advisory_id: 'A1', package: 'plain/a', ranges: below('1.1.0') }],
+    deployments: [{ id: 'd1', runs: { 'plain/a': '1.0.0' } }],
+  });
+  assert.equal(plan(told, () => true), null);
+  assert.equal(plan(told).length, 1);
+  assert.deepEqual(plan(told, () => false), plan(told));
+});
