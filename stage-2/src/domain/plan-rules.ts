@@ -2,86 +2,98 @@
 import { compareVersions, ecosystemOf } from "../versions/index.ts";
 import type { PackageKey } from "../versions/index.ts";
 import type { Fleet } from "./fleet.ts";
-import type { Deployment, Upgrade } from "./model.ts";
-import { slotsTaken } from "./slots.ts";
+import type { Advisory, Deployment, UpgradeGroup } from "./model.ts";
+import { slotsTaken } from "./upgrade-groups.ts";
+
+/** The deployments a plan upgrades, by package. */
+type Taken = Map<PackageKey, Set<string>>;
 
 /** The first rule the upgrades break on that day, or null when they are a proper plan. */
 export function brokenRule(
   fleet: Fleet,
   day: number,
   slots: number,
-  upgrades: readonly Upgrade[],
+  groups: readonly UpgradeGroup[],
 ): string | null {
-  const used = slotsTaken(upgrades);
+  const used = slotsTaken(groups);
   if (used > slots) return `${used} slots used of ${slots}`;
-  const taken = new Set<string>();
-  for (const upgrade of upgrades) {
-    const why = notAllowed(fleet, day, upgrade);
-    if (why) return why;
-    const pair = pairOf(upgrade.deployment_id, upgrade.package);
-    if (taken.has(pair)) return `two upgrades for ${pair}`;
-    taken.add(pair);
+  const open = new Map([...fleet.deployments].filter(([, one]) => isOpenOn(one, day)));
+  const taken: Taken = new Map();
+  for (const group of groups) {
+    const why = groupNotAllowed(fleet, open, taken, group);
+    if (why) return `${group.package} to ${group.version}: ${why}`;
   }
-  return used < slots ? missedUpgrade(fleet, day, taken) : null;
+  return used < slots ? missedUpgrade(fleet, open.values(), taken) : null;
 }
 
-function notAllowed(fleet: Fleet, day: number, upgrade: Upgrade): string | null {
-  const name = `${pairOf(upgrade.deployment_id, upgrade.package)} to ${upgrade.version}`;
-  const deployment = fleet.deployments.get(upgrade.deployment_id);
-  if (!deployment) return `${name}: unknown deployment`;
-  if (!isOpenOn(deployment, day)) return `${name}: not a day for the deployment`;
-  const running = deployment.packages.get(upgrade.package);
-  if (running === undefined) return `${name}: the deployment does not run it`;
-  const release = fleet.catalog.find(upgrade.package, upgrade.version);
-  if (release?.version !== upgrade.version) return `${name}: not released so`;
-  if (release.yanked) return `${name}: yanked`;
-  if (!isNewer(upgrade.package, release.version, running)) return `${name}: not newer than ${running}`;
+function isOpenOn({ windows, frozen }: Deployment, day: number): boolean {
+  return windows.includes(day % 7) && !frozen.some(({ from, until }) => from <= day && day <= until);
+}
+
+/** What is wrong with the group, or null. Adds its deployments to those taken. */
+function groupNotAllowed(
+  fleet: Fleet,
+  open: ReadonlyMap<string, Deployment>,
+  taken: Taken,
+  { package: key, version, deployment_ids }: UpgradeGroup,
+): string | null {
+  const release = fleet.catalog.find(key, version);
+  if (release?.version !== version) return "not released so";
+  if (release.yanked) return "yanked";
+  let takenHere = taken.get(key);
+  if (!takenHere) taken.set(key, (takenHere = new Set()));
+  for (const id of deployment_ids) {
+    const deployment = open.get(id);
+    if (!deployment) return `${id} is unknown, or it is not a day for it`;
+    const running = deployment.packages.get(key);
+    if (running === undefined) return `${id} does not run it`;
+    if (!isNewer(key, version, running)) return `not newer than ${running} on ${id}`;
+    if (takenHere.has(id)) return `two upgrades for ${id}`;
+    takenHere.add(id);
+  }
   return null;
 }
 
 /** An upgrade that is not in the plan, is allowed and would close an open exposure. */
-function missedUpgrade(fleet: Fleet, day: number, taken: ReadonlySet<string>): string | null {
-  const newestClosing = new Map<string, string | null>();
-  for (const deployment of fleet.deployments.values()) {
-    if (!isOpenOn(deployment, day)) continue;
-    for (const exposure of fleet.exposures.of(deployment.deployment_id)) {
-      const pair = pairOf(exposure.deployment_id, exposure.package);
-      if (taken.has(pair)) continue;
-      let newest = newestClosing.get(exposure.advisory_id);
-      if (newest === undefined) {
-        newest = newestClosingVersion(fleet, exposure.advisory_id);
-        newestClosing.set(exposure.advisory_id, newest);
+function missedUpgrade(
+  fleet: Fleet,
+  open: Iterable<Deployment>,
+  taken: Taken,
+): string | null {
+  /** Whether something can be closed depends on the release alone, not on who runs it. */
+  const closableFrom = new Map<object, string | null>();
+  for (const deployment of open) {
+    for (const { release } of deployment.running) {
+      if (taken.get(release.package)?.has(deployment.deployment_id)) continue;
+      let closable = closableFrom.get(release);
+      if (closable === undefined) {
+        closable = closableExposure(fleet, release.package, release.version);
+        closableFrom.set(release, closable);
       }
-      if (newest !== null && isNewer(exposure.package, newest, exposure.version)) {
-        return `slots left while ${pair} to ${newest} closes ${exposure.advisory_id}`;
-      }
+      if (closable) return `slots left while ${deployment.deployment_id} can close ${closable}`;
     }
   }
   return null;
 }
 
+/** An advisory that holds for this version and that an allowed upgrade from it would close. */
+function closableExposure(fleet: Fleet, key: PackageKey, running: string): string | null {
+  for (const advisory of fleet.advisories.ofPackage(key)) {
+    if (!fleet.advisories.covers(advisory, running)) continue;
+    const newest = newestClosingVersion(fleet, advisory);
+    if (newest !== null && isNewer(key, newest, running)) return advisory.advisory_id;
+  }
+  return null;
+}
+
 /** An exposure can be closed exactly when this version is newer than the one that runs. */
-function newestClosingVersion(fleet: Fleet, advisoryId: string): string | null {
-  const advisory = fleet.advisories.get(advisoryId)!;
-  const released = fleet.catalog.ofPackage(advisory.package);
-  const closing = released.findLast(
-    (one) => !one.yanked && !fleet.advisories.covers(advisory, one.version),
-  );
+function newestClosingVersion(fleet: Fleet, advisory: Advisory): string | null {
+  const closing = fleet.catalog
+    .ofPackage(advisory.package)
+    .findLast((one) => !one.yanked && !fleet.advisories.covers(advisory, one.version));
   return closing?.version ?? null;
-}
-
-function isOpenOn(deployment: Deployment, day: number): boolean {
-  return deployment.windows.includes(day % 7) && !isFrozenOn(deployment, day);
-}
-
-function isFrozenOn(deployment: Deployment, day: number): boolean {
-  return deployment.frozen.some(({ from, until }) => from <= day && day <= until);
 }
 
 function isNewer(key: PackageKey, a: string, b: string): boolean {
   return compareVersions(ecosystemOf(key), a, b) > 0;
-}
-
-function pairOf(deploymentId: string, packageName: PackageKey): string {
-  return `${deploymentId} ${packageName}`;
 }

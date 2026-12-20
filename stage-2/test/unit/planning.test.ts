@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { brokenRule } from "../../src/domain/plan-rules.ts";
+import { groupUpgrades } from "../../src/domain/upgrade-groups.ts";
 import type { Upgrade } from "../../src/domain/model.ts";
 import { advise, freshService, release, scan, send } from "./support.ts";
 
@@ -17,7 +18,7 @@ function exposed(planner?: () => Upgrade[]) {
 
 test("a plan may hold only allowed upgrades", () => {
   const { fleet } = exposed();
-  const broken = (upgrades: Upgrade[], day = 7, slots = 1) => brokenRule(fleet, day, slots, upgrades);
+  const broken = (upgrades: Upgrade[], day = 7, slots = 1) => brokenRule(fleet, day, slots, groupUpgrades(upgrades));
   assert.equal(broken([good]), null);
   assert.equal(broken([{ ...good, version: "1.1.0" }]), null);
   assert.match(broken([good], 8)!, /not a day/);
@@ -33,7 +34,7 @@ test("a plan may hold only allowed upgrades", () => {
 test("slots may stay free only when nothing more would close an exposure", () => {
   const service = exposed();
   assert.match(brokenRule(service.fleet, 7, 1, [])!, /slots left/);
-  assert.equal(brokenRule(service.fleet, 7, 5, [good]), null);
+  assert.equal(brokenRule(service.fleet, 7, 5, groupUpgrades([good])), null);
   assert.equal(brokenRule(service.fleet, 8, 5, []), null);
   advise(service, "A2", 0, { ranges: [{ introduced: "1.2.0", fixed: null }] });
   scan(service, "d1", 0, { "plain/libz": "1.2.0" });

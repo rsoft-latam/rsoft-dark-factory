@@ -63,8 +63,16 @@ export interface Upgrade {
   readonly version: string;
 }
 
+/** The upgrades of one package to one version: see `upgrade-groups.ts`. */
+export interface UpgradeGroup {
+  readonly package: PackageKey;
+  readonly version: string;
+  readonly deployment_ids: readonly string[];
+}
+
 export interface Plan {
   readonly day: number;
   readonly slots: number;
-  readonly upgrades: readonly Upgrade[];
+  /** The upgrades in order, those of a group one after another. */
+  readonly groups: readonly UpgradeGroup[];
 }

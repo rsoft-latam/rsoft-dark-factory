@@ -1,12 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { brokenRule } from "../../src/domain/plan-rules.ts";
+import { textOf, planAnswer, shown } from "../../src/domain/answers.ts";
+import type { Fleet } from "../../src/domain/fleet.ts";
+import * as rules from "../../src/domain/plan-rules.ts";
 import type { Upgrade } from "../../src/domain/model.ts";
-import { slotsTaken } from "../../src/domain/slots.ts";
+import { groupUpgrades, slotsTaken } from "../../src/domain/upgrade-groups.ts";
 import type { Service } from "../../src/service/service.ts";
 import { freshService, send, startService, temporaryFolder } from "./support.ts";
 
 const LIBZ = "heron/libz";
+
+function brokenRule(fleet: Fleet, day: number, slots: number, upgrades: Upgrade[]) {
+  return rules.brokenRule(fleet, day, slots, groupUpgrades(upgrades));
+}
 
 function release(service: Service, name: string, ...versions: string[]) {
   return versions.map((version) => send(service, { type: "release", package: name, version, day: 0 }));
@@ -78,11 +84,11 @@ test("a freeze keeps a deployment out of plans from its first day to its last", 
 test("upgrades to one version share a slot outside plain, and slots are what counts", () => {
   const upgrade = (id: string, name: string, version: string): Upgrade =>
     ({ deployment_id: id, package: name, version });
-  assert.equal(slotsTaken([
+  assert.equal(slotsTaken(groupUpgrades([
     upgrade("d1", LIBZ, "2.0"), upgrade("d2", LIBZ, "2.0"), upgrade("d3", LIBZ, "2.0"),
     upgrade("d4", LIBZ, "2.1"), upgrade("d4", "crane/libz", "2.0"),
-  ]), 3);
-  assert.equal(slotsTaken([upgrade("d1", "plain/a", "1.0.0"), upgrade("d2", "plain/a", "1.0.0")]), 2);
+  ])), 3);
+  assert.equal(slotsTaken(groupUpgrades([upgrade("d1", "plain/a", "1.0.0"), upgrade("d2", "plain/a", "1.0.0")])), 2);
 
   const { fleet } = affected();
   const both = [upgrade("d1", LIBZ, "2.0"), upgrade("d2", LIBZ, "2.0")];
@@ -102,4 +108,15 @@ test("the export keeps versions as they were scanned, yanks and freezes", () => 
   assert.equal(other.fleet.deployments.get("d1")!.running[0]!.written, "1.0.0");
   assert.deepEqual(other.fleet.deployments.get("d2")!.frozen, [{ from: 9, until: 12 }]);
   assert.equal(other.fleet.catalog.find(LIBZ, "1.5.0")!.yanked, true);
+});
+
+test("a plan's text is the JSON of what it shows", () => {
+  const upgrades = [["d1", "2.0"], ["d2", "2.1"], ["d3", "2.0"]].map(([id, version]) =>
+    ({ deployment_id: id!, package: LIBZ, version: version! }));
+  for (const groups of [[], groupUpgrades(upgrades)]) {
+    for (const form of ["current", "stage-1"] as const) {
+      const { body } = planAnswer({ day: 3, slots: 2, groups }, form);
+      assert.equal(textOf(body), JSON.stringify(shown(body)));
+    }
+  }
 });

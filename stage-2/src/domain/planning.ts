@@ -2,9 +2,10 @@
 import { startingPlan } from "../planner/starting.ts";
 import type { PlanInput } from "../planner/types.ts";
 import type { Fleet } from "./fleet.ts";
-import type { Upgrade } from "./model.ts";
+import type { Upgrade, UpgradeGroup } from "./model.ts";
 import { brokenRule } from "./plan-rules.ts";
 import { PlanningBudget } from "./planning-budget.ts";
+import { groupUpgrades } from "./upgrade-groups.ts";
 
 export type Planner = (input: PlanInput) => Upgrade[];
 
@@ -21,18 +22,18 @@ export class Planning {
   }
 
   /** The upgrades for the day: the starting policy's when the planner fails or breaks a rule. */
-  choose(fleet: Fleet, day: number, slots: number): Upgrade[] {
+  choose(fleet: Fleet, day: number, slots: number): UpgradeGroup[] {
     const input = planInput(fleet, day, slots);
     let why: string | null;
     try {
-      const upgrades = this.#plan(input).map(onlyUpgrade);
-      why = brokenRule(fleet, day, slots, upgrades);
-      if (why === null) return upgrades;
+      const groups = groupUpgrades(this.#plan(input));
+      why = brokenRule(fleet, day, slots, groups);
+      if (why === null) return groups;
     } catch (error) {
       why = String(error);
     }
     console.error(`plan for day ${day}: using the starting policy, because the planner gave: ${why}`);
-    return startingPlan(input).map(onlyUpgrade);
+    return groupUpgrades(startingPlan(input));
   }
 
   /** To be called when no request is waiting: the next plan may take its time. */
@@ -62,10 +63,6 @@ function planInput(fleet: Fleet, day: number, slots: number): PlanInput {
     advisories: fleet.advisories.byId,
     deployments: fleet.deployments,
     exposures: fleet.exposures.all(),
-    pastPlans: [...fleet.plans.values()],
+    pastPlans: Array.from(fleet.plans.values(), ({ day, slots }) => ({ day, slots })),
   };
-}
-
-function onlyUpgrade({ deployment_id, package: name, version }: Upgrade): Upgrade {
-  return { deployment_id, package: name, version };
 }

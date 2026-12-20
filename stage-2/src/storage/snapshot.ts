@@ -32,7 +32,7 @@ export interface Saved {
     running: InstalledRow[], lastScanDay: number | null, frozen: [from: number, until: number][]][];
   advisories: Advisory[];
   exposures: [deployment: number, advisory: string, openedDay: number, fixBy: number][];
-  plans: [day: number, slots: number, upgrades: [deployment: number, release: number][]][];
+  plans: [day: number, slots: number, groups: [release: number, deployments: number[]][]][];
   tokens: [Caller, digest: string][];
   completed: [caller: string, key: string, request: string, AnswerRow][];
 }
@@ -70,9 +70,9 @@ export function writeSnapshot({ fleet, ledger }: State): Saved {
     ]),
     plans: Array.from(fleet.plans.values(), (plan) => [
       plan.day, plan.slots,
-      plan.upgrades.map((one) => [
-        deploymentPlace.get(one.deployment_id)!,
-        releasePlace.get(fleet.catalog.find(one.package, one.version)!)!,
+      plan.groups.map((group) => [
+        releasePlace.get(fleet.catalog.find(group.package, group.version)!)!,
+        group.deployment_ids.map((id) => deploymentPlace.get(id)!),
       ]),
     ]),
     tokens: fleet.callers.given(),
@@ -115,13 +115,13 @@ export function readSnapshot(saved: Saved): State {
       deployment_id, advisory_id, package: key, version: packages.get(key)!, opened_day, fix_by,
     });
   }
-  for (const [day, slots, upgrades] of saved.plans) {
+  for (const [day, slots, groups] of saved.plans) {
     const plan: Plan = {
       day, slots,
-      upgrades: upgrades.map(([place, release]) => ({
-        deployment_id: deployments[place]!.deployment_id,
+      groups: groups.map(([release, places]) => ({
         package: releases[release]!.package,
         version: releases[release]!.version,
+        deployment_ids: places.map((place) => deployments[place]!.deployment_id),
       })),
     };
     fleet.plans.set(day, plan);

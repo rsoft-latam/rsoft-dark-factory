@@ -15,10 +15,11 @@ type StageOneAnswerRow =
   | ["plan", day: number];
 
 interface StageOneSaved
-  extends Omit<Saved, "releases" | "deployments" | "completed"> {
+  extends Omit<Saved, "releases" | "deployments" | "plans" | "completed"> {
   releases: [name: string, version: string, day: number][];
   deployments: [id: string, team: string, criticality: number, windows: readonly number[],
     releases: number[], lastScanDay: number | null][];
+  plans: [day: number, slots: number, upgrades: [deployment: number, release: number][]][];
   completed: [caller: string, key: string, request: string, StageOneAnswerRow][];
 }
 
@@ -28,10 +29,16 @@ export function fromStageOne(saved: StageOneSaved): Saved {
     releases: saved.releases.map(([name, version, day]) => [inPlain(name), version, day, false]),
     deployments: saved.deployments.map((row) => [...row, []]),
     advisories: saved.advisories.map((one): Advisory => ({ ...one, package: inPlain(one.package) })),
+    plans: saved.plans.map(([day, slots, upgrades]) => [day, slots, groupsOf(upgrades)]),
     completed: saved.completed.map(([caller, key, request, answer]) => [
       caller, key, request, answerRow(answer),
     ]),
   };
+}
+
+/** A group for each upgrade keeps them in the order they were answered in. */
+function groupsOf(upgrades: [deployment: number, release: number][]) {
+  return upgrades.map(([place, release]): [number, number[]] => [release, [place]]);
 }
 
 /** The answer keeps the form it had, so that a retry gets exactly the same. */

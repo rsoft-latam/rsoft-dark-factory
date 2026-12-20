@@ -1,5 +1,5 @@
 /** Takes a request through the checks of section 4, in their order, to its answer. */
-import { refusalAnswer, shown } from "../domain/answers.ts";
+import { refusalAnswer, textOf } from "../domain/answers.ts";
 import { Refusal } from "../domain/refusal.ts";
 import { dashboard } from "../dashboard/index.ts";
 import { identifyRequest } from "../domain/ledger.ts";
@@ -25,7 +25,7 @@ export function respond(service: Service, request: Request): Reply {
   } catch (error) {
     if (!(error instanceof Refusal)) throw error;
     const { status, body } = refusalAnswer(error);
-    return { status, text: JSON.stringify(shown(body)) };
+    return { status, text: textOf(body) };
   }
 }
 
@@ -70,7 +70,7 @@ function apiReply(service: Service, request: Request): Reply {
   const id = path[1] ?? "";
   if (route.method === "GET") {
     const { status, body } = route.answer(service, caller, id, request.query);
-    return { status, text: JSON.stringify(shown(body)) };
+    return { status, text: textOf(body) };
   }
   route.find?.(service, id);
   const json = parseJson(request.body);
@@ -79,7 +79,7 @@ function apiReply(service: Service, request: Request): Reply {
   const { status, body } = service.submit({
     caller, key, request: identifyRequest(path, json), command,
   });
-  return { status, text: JSON.stringify(shown(body)) };
+  return { status, text: textOf(body) };
 }
 
 function matches(pattern: readonly string[], path: readonly string[]): boolean {

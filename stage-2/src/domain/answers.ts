@@ -73,13 +73,12 @@ export function shown(body: AnswerBody): object {
     case "json":
       return body.value;
     case "plan": {
-      const { day, slots, upgrades } = body.plan;
-      const shownUpgrades = upgrades.map(({ deployment_id, package: key, version }) => ({
-        deployment_id,
-        ...packageFields(key, body.form),
-        version,
-      }));
-      return { plan: { day, slots, upgrades: shownUpgrades } };
+      const { day, slots, groups } = body.plan;
+      const upgrades = groups.flatMap(({ package: key, version, deployment_ids }) => {
+        const upgrade = { ...packageFields(key, body.form), version };
+        return deployment_ids.map((deployment_id) => ({ deployment_id, ...upgrade }));
+      });
+      return { plan: { day, slots, upgrades } };
     }
     case "deployment": {
       const { record } = body;
@@ -98,4 +97,20 @@ export function shown(body: AnswerBody): object {
       };
     }
   }
+}
+
+/**
+ * The text an answer is sent as: the JSON of `shown`. A plan's text is put together by group,
+ * because making and writing thousands of objects takes longer than making the plan.
+ */
+export function textOf(body: AnswerBody): string {
+  if (body.kind !== "plan") return JSON.stringify(shown(body));
+  const { day, slots, groups } = body.plan;
+  const upgrades: string[] = [];
+  for (const { package: key, version, deployment_ids } of groups) {
+    const rest = JSON.stringify({ ...packageFields(key, body.form), version }).slice(1);
+    for (const id of deployment_ids) upgrades.push(`{"deployment_id":${JSON.stringify(id)},${rest}`);
+  }
+  const start = JSON.stringify({ day, slots }).slice(0, -1);
+  return `{"plan":${start},"upgrades":[${upgrades.join(",")}]}}`;
 }

@@ -5,7 +5,7 @@
 import type { Caller } from "./callers.ts";
 import type { Command } from "./commands.ts";
 import type { Fleet } from "./fleet.ts";
-import type { Advisory, Deployment, Upgrade } from "./model.ts";
+import type { Advisory, Deployment, UpgradeGroup } from "./model.ts";
 import type { Answer } from "./answers.ts";
 import {
   advisoryAnswer, deploymentAnswer, freezeAnswer, planAnswer, releaseAnswer, tokenAnswer, yankAnswer,
@@ -24,7 +24,7 @@ export type Effect =
   | {
       readonly type: "plan";
       readonly slots: number;
-      readonly upgrades: readonly Upgrade[];
+      readonly groups: readonly UpgradeGroup[];
       readonly day: number;
     };
 
@@ -92,7 +92,7 @@ function change(fleet: Fleet, effect: Effect): Answer {
       fleet.callers.give(effect.caller, effect.digest);
       return tokenAnswer(effect.caller, effect.day);
     case "plan": {
-      const plan = { day: effect.day, slots: effect.slots, upgrades: effect.upgrades };
+      const plan = { day: effect.day, slots: effect.slots, groups: effect.groups };
       fleet.plans.set(plan.day, plan);
       return planAnswer(plan);
     }

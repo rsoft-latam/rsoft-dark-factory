@@ -69,6 +69,6 @@ export function decide(fleet: Fleet, command: Command, planning: Planning): Effe
       if (fleet.plans.has(command.day)) {
         throw new Refusal("already_planned", `day ${command.day} has a plan`);
       }
-      return { ...command, upgrades: planning.choose(fleet, command.day, command.slots) };
+      return { ...command, groups: planning.choose(fleet, command.day, command.slots) };
   }
 }
