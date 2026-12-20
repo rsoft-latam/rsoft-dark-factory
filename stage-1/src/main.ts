@@ -1,5 +1,6 @@
 /** Starts the service: `PORT`, `DATA_DIR` and `PLANNER` come from the environment. */
 import { createHttpServer } from "./http/server.ts";
+import { Planning } from "./domain/planning.ts";
 import { plan } from "./planner/index.ts";
 import { startingPlan } from "./planner/starting.ts";
 import { Service } from "./service/service.ts";
@@ -7,9 +8,10 @@ import { Journal } from "./storage/journal.ts";
 
 const port = Number(process.env["PORT"] ?? 8080);
 const folder = process.env["DATA_DIR"] ?? "data";
-const planner = process.env["PLANNER"] === "starting" ? startingPlan : plan;
+const planning =
+  process.env["PLANNER"] === "starting" ? new Planning(startingPlan) : new Planning(plan);
 
-const service = new Service(new Journal(folder), planner);
+const service = new Service(new Journal(folder), planning);
 const server = createHttpServer(service);
 server.listen(port, () => console.log(`listening on port ${port}, data in ${folder}`));
 

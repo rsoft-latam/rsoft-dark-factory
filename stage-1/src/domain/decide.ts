@@ -3,12 +3,11 @@ import { digestToken } from "./callers.ts";
 import type { Command } from "./commands.ts";
 import type { Effect } from "./effects.ts";
 import type { Fleet } from "./fleet.ts";
-import type { Planner } from "./planning.ts";
-import { choosePlan } from "./planning.ts";
+import type { Planning } from "./planning.ts";
 import { Refusal } from "./refusal.ts";
 
 /** The effect of a command on the fleet, changing nothing yet. Throws a `Refusal`. */
-export function decide(fleet: Fleet, command: Command, planner: Planner): Effect {
+export function decide(fleet: Fleet, command: Command, planning: Planning): Effect {
   if (command.day < fleet.day) {
     throw new Refusal("stale_time", `day ${command.day} is before day ${fleet.day}`);
   }
@@ -52,6 +51,6 @@ export function decide(fleet: Fleet, command: Command, planner: Planner): Effect
       if (fleet.plans.has(command.day)) {
         throw new Refusal("already_planned", `day ${command.day} has a plan`);
       }
-      return { ...command, upgrades: choosePlan(fleet, command.day, command.slots, planner) };
+      return { ...command, upgrades: planning.choose(fleet, command.day, command.slots) };
   }
 }

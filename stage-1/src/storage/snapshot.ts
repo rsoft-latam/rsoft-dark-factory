@@ -54,7 +54,7 @@ export function writeSnapshot({ fleet, ledger }: State): string {
       one.last_scan_day,
     ]),
     advisories: [...fleet.advisories.byId.values()],
-    exposures: fleet.openExposures().map((one) => [
+    exposures: fleet.exposures.all().map((one) => [
       deploymentPlace.get(one.deployment_id)!, one.advisory_id, one.opened_day, one.fix_by,
     ]),
     plans: Array.from(fleet.plans.values(), (plan) => [

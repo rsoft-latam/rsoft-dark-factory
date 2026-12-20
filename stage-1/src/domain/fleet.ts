@@ -3,7 +3,7 @@ import { Advisories } from "./advisories.ts";
 import { Callers } from "./callers.ts";
 import { Catalog } from "./catalog.ts";
 import { ExposureBook } from "./exposures.ts";
-import type { Advisory, Deployment, Exposure, Plan, Release } from "./model.ts";
+import type { Advisory, Deployment, Plan, Release } from "./model.ts";
 import { compareText } from "./order.ts";
 
 export interface NewDeployment {
@@ -20,11 +20,16 @@ export class Fleet {
   readonly callers = new Callers();
   readonly catalog = new Catalog();
   readonly advisories = new Advisories();
-  readonly exposures = new ExposureBook();
+  readonly exposures: ExposureBook;
   /** In the order they were made, which is day order. */
   readonly plans = new Map<number, Plan>();
   /** The highest day accepted so far. */
   day = 0;
+  /**
+   * Another object after every change to anything but the day, the plans and the tokens. What
+   * was worked out from the rest of the fleet is right for as long as this is the same object.
+   */
+  state: object = {};
 
   constructor(teams: Iterable<string>, deployments: readonly NewDeployment[]) {
     this.teams = new Set(teams);
@@ -35,6 +40,7 @@ export class Fleet {
         { ...one, running: [], packages: new Map(), last_scan_day: null },
       ]),
     );
+    this.exposures = new ExposureBook([...this.deployments.keys()]);
   }
 
   publishAdvisory(advisory: Advisory): void {
@@ -42,7 +48,7 @@ export class Fleet {
     for (const deployment of this.deployments.values()) {
       const version = deployment.packages.get(advisory.package);
       if (version !== undefined) {
-        this.exposures.judge(deployment, advisory, version, advisory.published_day);
+        this.#judge(deployment, advisory, version, advisory.published_day);
       }
     }
   }
@@ -56,14 +62,18 @@ export class Fleet {
       const version = after.get(name);
       if (version === before.get(name)) continue;
       for (const advisory of this.advisories.ofPackage(name)) {
-        this.exposures.judge(deployment, advisory, version, day);
+        this.#judge(deployment, advisory, version, day);
       }
     }
   }
 
-  /** Every open exposure, in deployment order and then advisory order. */
-  openExposures(): Exposure[] {
-    return [...this.deployments.keys()].flatMap((id) => this.exposures.of(id));
+  /** Opens, keeps or closes an exposure now that the deployment runs this version, or none. */
+  #judge(deployment: Deployment, advisory: Advisory, version: string | undefined, day: number) {
+    if (version !== undefined && this.advisories.covers(advisory, version)) {
+      this.exposures.hold(deployment, advisory, version, day);
+    } else {
+      this.exposures.close(deployment, advisory);
+    }
   }
 }
 

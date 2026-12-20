@@ -1,5 +1,4 @@
 /** Which deployments are exposed to which advisories: rule 2 and section 9. */
-import { inRanges } from "../version.ts";
 import type { Advisory, Deployment, Exposure } from "./model.ts";
 import { compareText } from "./order.ts";
 
@@ -24,9 +23,23 @@ export function weightOn(
 
 /** The open exposures of every deployment. */
 export class ExposureBook {
+  readonly #deploymentIds: readonly string[];
   readonly #byDeployment = new Map<string, Map<string, Exposure>>();
   /** Each deployment's exposures in advisory order, until they change. */
   readonly #ordered = new Map<string, readonly Exposure[]>();
+  /** All of them in order, until any changes. */
+  #all: readonly Exposure[] | null = null;
+
+  /** For the deployments with these ids, given in order. */
+  constructor(deploymentIds: readonly string[]) {
+    this.#deploymentIds = deploymentIds;
+  }
+
+  /** Every open exposure, in deployment order and then advisory order. */
+  all(): readonly Exposure[] {
+    this.#all ??= this.#deploymentIds.flatMap((id) => this.of(id));
+    return this.#all;
+  }
 
   /** The open exposures of a deployment, in advisory order. */
   of(deploymentId: string): readonly Exposure[] {
@@ -43,17 +56,21 @@ export class ExposureBook {
   /** Puts back an exposure that was open when the state was saved. */
   restore(exposure: Exposure): void {
     this.#open(exposure.deployment_id).set(exposure.advisory_id, exposure);
-    this.#ordered.delete(exposure.deployment_id);
+    this.#changed(exposure.deployment_id);
   }
 
-  /** Opens, keeps or closes the exposure of a deployment that runs `version` of the package. */
-  judge(deployment: Deployment, advisory: Advisory, version: string | undefined, day: number) {
+  /** Closes the exposure, if it is open. */
+  close(deployment: Deployment, advisory: Advisory): void {
+    if (this.#open(deployment.deployment_id).delete(advisory.advisory_id)) {
+      this.#changed(deployment.deployment_id);
+    }
+  }
+
+  /** The exposure holds, at this version: opens it, or keeps it open from the day it opened. */
+  hold(deployment: Deployment, advisory: Advisory, version: string, day: number): void {
     const open = this.#open(deployment.deployment_id);
     const known = open.get(advisory.advisory_id);
-    const holds = version !== undefined && inRanges(version, advisory.ranges);
-    if (!holds) {
-      if (!open.delete(advisory.advisory_id)) return;
-    } else if (known) {
+    if (known) {
       if (known.version === version) return;
       open.set(advisory.advisory_id, { ...known, version });
     } else {
@@ -66,7 +83,12 @@ export class ExposureBook {
         fix_by: fixByDay(day, advisory.severity),
       });
     }
-    this.#ordered.delete(deployment.deployment_id);
+    this.#changed(deployment.deployment_id);
+  }
+
+  #changed(deploymentId: string): void {
+    this.#ordered.delete(deploymentId);
+    this.#all = null;
   }
 
   #open(deploymentId: string): Map<string, Exposure> {

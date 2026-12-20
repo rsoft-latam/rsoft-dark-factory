@@ -12,7 +12,7 @@ import type { Effect } from "../domain/effects.ts";
 import { applyEffect } from "../domain/effects.ts";
 import type { NewDeployment } from "../domain/fleet.ts";
 import { Fleet } from "../domain/fleet.ts";
-import type { Planner } from "../domain/planning.ts";
+import type { Planning } from "../domain/planning.ts";
 import { Refusal } from "../domain/refusal.ts";
 import { ForeignDocument, readDocument, writeDocument } from "../storage/document.ts";
 import type { Journal } from "../storage/journal.ts";
@@ -44,15 +44,15 @@ export interface Setup {
 
 export class Service {
   readonly #journal: Journal;
-  readonly #planner: Planner;
+  readonly #planning: Planning;
   /** Results that stay right until the state changes: see `untilChange`. */
   readonly #results = new Map<string, unknown>();
   #state: State = { fleet: new Fleet([], []), ledger: new Ledger() };
 
   /** Takes up the state the journal holds. */
-  constructor(journal: Journal, planner: Planner) {
+  constructor(journal: Journal, planning: Planning) {
     this.#journal = journal;
-    this.#planner = planner;
+    this.#planning = planning;
     let isNew = true;
     for (const line of journal.open()) {
       if (isNew) this.#state = readDocument(JSON.parse(line));
@@ -109,7 +109,7 @@ export class Service {
 
   #decide(command: Command): { effect: Effect } | { refused: Answer } {
     try {
-      return { effect: decide(this.fleet, command, this.#planner) };
+      return { effect: decide(this.fleet, command, this.#planning) };
     } catch (error) {
       if (error instanceof Refusal) return { refused: refusalAnswer(error) };
       throw error;

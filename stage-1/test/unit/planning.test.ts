@@ -55,5 +55,5 @@ test("a day has one plan, and a plan changes nothing a deployment runs", () => {
   assert.equal(send(service, { type: "plan", slots: 1, day: 7 }).status, 201);
   assert.equal(send(service, { type: "plan", slots: 1, day: 7 }).body.error.code, "already_planned");
   assert.equal(service.fleet.deployments.get("d1")!.packages.get("libz"), "1.0.0");
-  assert.equal(service.fleet.openExposures().length, 1);
+  assert.equal(service.fleet.exposures.all().length, 1);
 });

@@ -1,35 +1,59 @@
-/** The day's plan: asks the planner and holds its answer to the rules. */
+/** The day's plan: asks a planner within the time there is, and holds its answer to the rules. */
 import { startingPlan } from "../planner/starting.ts";
 import type { PlanInput } from "../planner/types.ts";
 import type { Fleet } from "./fleet.ts";
 import type { Upgrade } from "./model.ts";
 import { brokenRule } from "./plan-rules.ts";
+import { PlanningBudget } from "./planning-budget.ts";
 
 export type Planner = (input: PlanInput) => Upgrade[];
 
-/** The planner's upgrades, or the starting policy's when the planner fails or breaks a rule. */
-export function choosePlan(fleet: Fleet, day: number, slots: number, planner: Planner): Upgrade[] {
-  const input = planInput(fleet, day, slots);
-  let why: string | null;
-  try {
-    const upgrades = planner(input).map(onlyUpgrade);
-    why = brokenRule(fleet, day, slots, upgrades);
-    if (why === null) return upgrades;
-  } catch (error) {
-    why = String(error);
+export class Planning {
+  readonly #planner: Planner;
+  readonly #quickPlanner: Planner | null;
+  readonly #budget: PlanningBudget;
+
+  /** The quick planner takes over while the budget is exhausted. Without one, there is no budget. */
+  constructor(planner: Planner, quickPlanner: Planner | null = null, budget = new PlanningBudget()) {
+    this.#planner = planner;
+    this.#quickPlanner = quickPlanner;
+    this.#budget = budget;
   }
-  console.error(`plan for day ${day}: using the starting policy, because the planner gave: ${why}`);
-  return startingPlan(input).map(onlyUpgrade);
+
+  /** The upgrades for the day: the starting policy's when the planner fails or breaks a rule. */
+  choose(fleet: Fleet, day: number, slots: number): Upgrade[] {
+    const input = planInput(fleet, day, slots);
+    let why: string | null;
+    try {
+      const upgrades = this.#plan(input).map(onlyUpgrade);
+      why = brokenRule(fleet, day, slots, upgrades);
+      if (why === null) return upgrades;
+    } catch (error) {
+      why = String(error);
+    }
+    console.error(`plan for day ${day}: using the starting policy, because the planner gave: ${why}`);
+    return startingPlan(input).map(onlyUpgrade);
+  }
+
+  #plan(input: PlanInput): Upgrade[] {
+    const spent = this.#quickPlanner && this.#budget.exhausted(input.state);
+    if (this.#quickPlanner && spent) {
+      console.log(`plan for day ${input.day}: using the quick planner, because planning took ${spent}`);
+      return this.#quickPlanner(input);
+    }
+    return this.#budget.measure(input.state, () => this.#planner(input));
+  }
 }
 
 function planInput(fleet: Fleet, day: number, slots: number): PlanInput {
   return {
     day,
     slots,
+    state: fleet.state,
     releases: fleet.catalog.byPackage,
     advisories: fleet.advisories.byId,
     deployments: fleet.deployments,
-    exposures: fleet.openExposures(),
+    exposures: fleet.exposures.all(),
     pastPlans: [...fleet.plans.values()],
   };
 }

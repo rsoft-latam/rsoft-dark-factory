@@ -1,5 +1,5 @@
 /** Rules 3 and 4 of section 1: what any plan must respect, whoever makes it. */
-import { compareVersions, inRanges } from "../version.ts";
+import { compareVersions } from "../version.ts";
 import type { Fleet } from "./fleet.ts";
 import type { Deployment, Upgrade } from "./model.ts";
 
@@ -59,7 +59,7 @@ function missedUpgrade(fleet: Fleet, day: number, taken: ReadonlySet<string>): s
 function newestVersionOutside(fleet: Fleet, advisoryId: string): string | null {
   const advisory = fleet.advisories.get(advisoryId)!;
   const released = fleet.catalog.ofPackage(advisory.package);
-  return released.findLast((one) => !inRanges(one.version, advisory.ranges))?.version ?? null;
+  return released.findLast((one) => !fleet.advisories.covers(advisory, one.version))?.version ?? null;
 }
 
 function isOpenOn(deployment: Deployment, day: number): boolean {

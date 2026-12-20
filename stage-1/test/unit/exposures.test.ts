@@ -37,7 +37,7 @@ test("the fix-by day follows the severity at its edges", () => {
   const severities = [100, 90, 89, 70, 69, 40, 39, 0];
   severities.forEach((severity, i) => advise(service, `A${i}`, 10, { severity }));
   assert.deepEqual(
-    service.fleet.openExposures().map((one) => one.fix_by - 10),
+    service.fleet.exposures.all().map((one) => one.fix_by - 10),
     [7, 7, 30, 30, 90, 90, 180, 180],
   );
 });

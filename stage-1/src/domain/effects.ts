@@ -23,6 +23,7 @@ export type Effect =
 export function applyEffect(fleet: Fleet, effect: Effect): Answer {
   const answer = change(fleet, effect);
   fleet.day = Math.max(fleet.day, effect.day);
+  if (effect.type !== "plan" && effect.type !== "token") fleet.state = {};
   return answer;
 }
 

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Caller } from "../../src/domain/callers.ts";
 import type { Command } from "../../src/domain/commands.ts";
+import { Planning } from "../../src/domain/planning.ts";
 import type { Planner } from "../../src/domain/planning.ts";
 import { shown } from "../../src/domain/answers.ts";
 import { startingPlan } from "../../src/planner/starting.ts";
@@ -29,7 +30,7 @@ export function temporaryFolder(): string {
 }
 
 export function startService(folder = temporaryFolder(), planner: Planner = startingPlan) {
-  return new Service(new Journal(folder), planner);
+  return new Service(new Journal(folder), new Planning(planner));
 }
 
 export function freshService(folder?: string, planner?: Planner): Service {
@@ -65,6 +66,6 @@ export function scan(service: Service, id: string, day: number, running: Record<
 }
 
 export function open(service: Service) {
-  return service.fleet.openExposures().map((one) =>
+  return service.fleet.exposures.all().map((one) =>
     [one.deployment_id, one.advisory_id, one.version, one.opened_day, one.fix_by].join(" "));
 }
