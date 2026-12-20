@@ -5,9 +5,11 @@ import type { Fleet } from "./fleet.ts";
 import type { Plan, Upgrade, UpgradeGroup } from "./model.ts";
 import { brokenOnAnyDay, notADay } from "./plan-rules.ts";
 import { PlanningBudget } from "./planning-budget.ts";
+import type { PlanTime } from "./planning-budget.ts";
 import { groupUpgrades, ungroupUpgrades } from "./upgrade-groups.ts";
 
-export type Planner = (input: PlanInput) => readonly Upgrade[];
+/** May ask `expired` as often as it likes. Once that is true it can give up, which is null. */
+export type Planner = (input: PlanInput, expired?: () => boolean) => readonly Upgrade[] | null;
 
 /** What the rules said of a planner's answer, for as long as the fleet is the same. */
 interface Checked {
@@ -33,10 +35,11 @@ export class Planning {
 
   /** The upgrades for the day: the starting policy's when the planner fails or breaks a rule. */
   choose(fleet: Fleet, day: number, slots: number): readonly UpgradeGroup[] {
+    const time = this.#budget.startPlan();
     const input = planInput(fleet, day, slots);
     let why: string | null;
     try {
-      const { groups, broken } = this.#check(fleet, slots, this.#plan(input));
+      const { groups, broken } = this.#check(fleet, slots, this.#plan(input, time));
       why = notADay(fleet, day, groups) ?? broken;
       if (why === null) return groups;
     } catch (error) {
@@ -61,17 +64,23 @@ export class Planning {
     return checked;
   }
 
-  #plan(input: PlanInput): readonly Upgrade[] {
-    if (this.#quickPlanner && this.#budget.isUsedUp) {
-      const spent = this.#budget.spent.toFixed(0);
-      console.log(
-        `plan for day ${input.day}: using the quick planner, because planning took ${spent} ms ` +
-          "while other requests were waiting",
-      );
-      return this.#quickPlanner(input);
+  #plan(input: PlanInput, time: PlanTime): readonly Upgrade[] {
+    if (!this.#quickPlanner) return finished(this.#planner(input));
+    let why = `planning took ${this.#budget.spent.toFixed(0)} ms while other requests were waiting`;
+    if (!this.#budget.isUsedUp) {
+      const upgrades = this.#budget.measure(() => this.#planner(input, time.expired));
+      if (upgrades) return upgrades;
+      why = `the full one had no answer after ${time.spent().toFixed(0)} ms`;
     }
-    return this.#budget.measure(() => this.#planner(input));
+    console.log(`plan for day ${input.day}: using the quick planner, because ${why}`);
+    return finished(this.#quickPlanner(input));
   }
+}
+
+/** The upgrades of a planner that was given no time limit, so it has no reason to give up. */
+function finished(upgrades: readonly Upgrade[] | null): readonly Upgrade[] {
+  if (!upgrades) throw new Error("the planner gave up without a time limit");
+  return upgrades;
 }
 
 function planInput(fleet: Fleet, day: number, slots: number): PlanInput {

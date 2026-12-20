@@ -97,8 +97,13 @@ Requests are handled one after another, so when many come in together the last o
 the others, and it must still be answered within a second. `http/queue.ts` puts requests in a line
 and knows when none is waiting. `domain/planning-budget.ts` counts the time spent in the planner
 since then. Above 100 ms, plans come from the quick planner until the line is empty, and the log
-says so. A client that sends one request at a time always gets the full planner, however slow the
+says so. A client that sends one request at a time does not use up this budget, however slow the
 machine is.
+
+One full plan may take 400 ms. The planner gets a question to ask, `expired`, and gives up once the
+answer is yes. The day's plan then comes from the quick planner, and the log says after how long.
+The planner itself knows no clock. A plan is stored as it was made, so retries, a restart and an
+import give the same plan again, whichever planner made it.
 
 Before the port opens, `service/warm-up.ts` plans for a made-up fleet for 1.5 seconds, so that
 the first real burst does not meet code that has never run. That fleet has no journal and is

@@ -40,6 +40,39 @@ test("the quick planner takes over once the budget is used up, and says so", (t)
   assert.match(String(log.mock.calls[0]!.arguments[0]), /day 1: using the quick planner/);
 });
 
+test("a full plan that has no answer in time is made by the quick planner, and the log says so", (t) => {
+  const log = t.mock.method(console, "log", () => {});
+  const { clock, budget } = clockwork();
+  const { fleet } = freshService();
+  let step = 40;
+  let asked = 0;
+  const full = (_: unknown, expired?: () => boolean) => {
+    for (asked = 1; asked <= 8; asked++) {
+      if (expired!()) return null;
+      clock.ms += step;
+    }
+    return [];
+  };
+  let quickPlans = 0;
+  const planning = new Planning(full, (input) => { quickPlans += 1; return input.slots ? [] : null; }, budget);
+  planning.choose(fleet, 4, 1);
+  assert.deepEqual([asked, quickPlans], [9, 0]);
+
+  step = 130;
+  planning.renewBudget();
+  assert.deepEqual(planning.choose(fleet, 5, 1), []);
+  assert.deepEqual([asked, quickPlans], [5, 1]);
+  assert.deepEqual(log.mock.calls.map((one) => one.arguments[0]), [
+    "plan for day 5: using the quick planner, because the full one had no answer after 520 ms",
+  ]);
+
+  // The next plan has its own time.
+  step = 40;
+  planning.renewBudget();
+  planning.choose(fleet, 6, 1);
+  assert.deepEqual([asked, quickPlans], [9, 1]);
+});
+
 test("the queue lets requests go one at a time, in order, and tells when none is left", async () => {
   const seen: string[] = [];
   let empty = () => {};
