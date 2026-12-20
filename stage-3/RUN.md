@@ -109,11 +109,12 @@ docker logs exposure-3 2>&1 | grep 'using the starting policy'
 No output means that it has not happened since the container was created.
 
 Another line is possible when requirements are very entangled: whether an unused slot could still close
-an exposure takes a search, and the search stops after a fixed number of steps. Every upgrade of that
-plan is still allowed, but a slot may have been left unused:
+an exposure takes a search, and the search of a deployment stops after a fixed number of steps. Every
+upgrade of that plan is still allowed, but a slot may have been left unused that could have helped one of
+those deployments:
 
 ```
-plan for day 3: the search for rule 4 was cut off after <number> steps
+plan for day 3: the search for rule 4 was cut off for 2 deployments
 ```
 
 ## Many plans at once
