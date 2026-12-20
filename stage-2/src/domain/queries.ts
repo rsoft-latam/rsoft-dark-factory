@@ -1,4 +1,7 @@
 /** What callers can read about exposures and the fleet's risk. */
+import type { Ecosystem } from "../versions/index.ts";
+import { ecosystemOf } from "../versions/index.ts";
+import { packageFields } from "./answers.ts";
 import { weightOn } from "./exposures.ts";
 import type { Fleet } from "./fleet.ts";
 import type { Exposure } from "./model.ts";
@@ -9,15 +12,18 @@ export interface ExposurePage {
   readonly deploymentIds: readonly string[];
   readonly after: { readonly deployment_id: string; readonly advisory_id: string } | null;
   readonly limit: number;
+  /** Only the exposures of this ecosystem's packages. */
+  readonly ecosystem: Ecosystem | null;
 }
 
 /** One page of the open exposures, in deployment order and then advisory order. */
 export function listExposures(fleet: Fleet, page: ExposurePage) {
-  const { deploymentIds, after, limit } = page;
+  const { deploymentIds, after, limit, ecosystem } = page;
   const found: Exposure[] = [];
   const start = after ? lowerBound(deploymentIds, after.deployment_id, compareText) : 0;
   for (let i = start; i < deploymentIds.length && found.length <= limit; i++) {
-    const open = fleet.exposures.of(deploymentIds[i]!);
+    const all = fleet.exposures.of(deploymentIds[i]!);
+    const open = ecosystem ? all.filter((one) => ecosystemOf(one.package) === ecosystem) : all;
     const from =
       after && deploymentIds[i] === after.deployment_id
         ? open.findIndex((one) => compareText(one.advisory_id, after.advisory_id) > 0)
@@ -31,8 +37,17 @@ export function listExposures(fleet: Fleet, page: ExposurePage) {
 }
 
 function exposureView(fleet: Fleet, exposure: Exposure) {
+  const { deployment_id, advisory_id, package: key, opened_day, fix_by } = exposure;
+  const installed = fleet.deployments
+    .get(deployment_id)!
+    .running.find(({ release }) => release.package === key)!;
   return {
-    ...exposure,
+    deployment_id,
+    advisory_id,
+    ...packageFields(key),
+    version: installed.written,
+    opened_day,
+    fix_by,
     exploited: fleet.advisories.get(exposure.advisory_id)!.exploited_day !== null,
     overdue: fleet.day > exposure.fix_by,
   };

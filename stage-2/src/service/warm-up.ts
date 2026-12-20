@@ -9,6 +9,7 @@ import { applyEffect } from "../domain/effects.ts";
 import { Fleet } from "../domain/fleet.ts";
 import type { Planner } from "../domain/planning.ts";
 import { Planning } from "../domain/planning.ts";
+import { ECOSYSTEMS, packageKey } from "../versions/index.ts";
 
 const DEPLOYMENTS = 100;
 const PACKAGES = 30;
@@ -42,10 +43,15 @@ export function warmUp(planners: readonly Planner[], milliseconds: number): void
   }
 }
 
+/** The packages take turns in the ecosystems; `1.2.0` is a version in each of them. */
+function nameOf(p: number) {
+  return packageKey(ECOSYSTEMS[p % ECOSYSTEMS.length]!, `package-${p}`);
+}
+
 function publish(carryOut: (command: Command) => void): void {
   for (let p = 0; p < PACKAGES; p++) {
     for (let v = 0; v < VERSIONS; v++) {
-      carryOut({ type: "release", package: `package-${p}`, version: `1.${v}.0`, day: 0 });
+      carryOut({ type: "release", package: nameOf(p), version: `1.${v}.0`, day: 0 });
     }
   }
   for (let d = 0; d < DEPLOYMENTS; d++) carryOut(scan(0, d));
@@ -54,7 +60,7 @@ function publish(carryOut: (command: Command) => void): void {
     carryOut({
       type: "advisory",
       advisory_id: `advisory-${a}`,
-      package: `package-${a % PACKAGES}`,
+      package: nameOf(a % PACKAGES),
       ranges: [{ introduced: null, fixed }, { introduced: "2.0.0", fixed: null }],
       severity: a % 101,
       likelihood: (a * 7) % 1_001,
@@ -67,7 +73,7 @@ function publish(carryOut: (command: Command) => void): void {
 /** A deployment that runs every package, at versions that differ from day to day. */
 function scan(day: number, deployment: number): Command {
   const packages = Array.from({ length: PACKAGES }, (_, p) => ({
-    package: `package-${p}`,
+    package: nameOf(p),
     version: `1.${(day + deployment + p) % (VERSIONS >> 1)}.0`,
   }));
   return { type: "scan", deployment_id: `deployment-${deployment}`, packages, day };

@@ -1,6 +1,7 @@
 /** Takes a request through the checks of section 4, in their order, to its answer. */
 import { refusalAnswer, shown } from "../domain/answers.ts";
 import { Refusal } from "../domain/refusal.ts";
+import { dashboard } from "../dashboard/index.ts";
 import { identifyRequest } from "../domain/ledger.ts";
 import type { Service } from "../service/service.ts";
 import { readSetup } from "./bodies.ts";
@@ -11,20 +12,28 @@ import { routes } from "./routes.ts";
 
 export interface Reply {
   readonly status: number;
-  /** JSON, or empty. */
+  /** JSON unless `headers` say otherwise, or empty. */
   readonly text: string | Buffer;
+  readonly headers?: Readonly<Record<string, string>>;
 }
 
 const LONGEST_KEY = 200;
 
 export function respond(service: Service, request: Request): Reply {
   try {
-    return controlReply(service, request) ?? apiReply(service, request);
+    return pageReply(request) ?? controlReply(service, request) ?? apiReply(service, request);
   } catch (error) {
     if (!(error instanceof Refusal)) throw error;
     const { status, body } = refusalAnswer(error);
     return { status, text: JSON.stringify(shown(body)) };
   }
+}
+
+/** The files of the dashboard, which need no token. Node leaves the body out for HEAD. */
+function pageReply({ method, path }: Request): Reply | null {
+  const file = dashboard.get(`/${path?.join("/")}`);
+  if (!file || (method !== "GET" && method !== "HEAD")) return null;
+  return { status: 200, text: file.body, headers: { "Content-Type": file.type, ...file.headers } };
 }
 
 /** The endpoints without a token: health and the test ones. */
@@ -65,7 +74,7 @@ function apiReply(service: Service, request: Request): Reply {
   }
   route.find?.(service, id);
   const json = parseJson(request.body);
-  const command = route.read(json, id);
+  const command = route.read(json, id, caller);
   const key = readKey(request.key);
   const { status, body } = service.submit({
     caller, key, request: identifyRequest(path, json), command,

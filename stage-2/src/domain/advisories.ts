@@ -1,10 +1,11 @@
 /** The published advisories, found by id and by package. */
-import { inRanges } from "../version.ts";
+import { ecosystemOf, inRanges } from "../versions/index.ts";
+import type { PackageKey } from "../versions/index.ts";
 import type { Advisory } from "./model.ts";
 
 export class Advisories {
   readonly byId = new Map<string, Advisory>();
-  readonly #idsByPackage = new Map<string, string[]>();
+  readonly #idsByPackage = new Map<PackageKey, string[]>();
   /** For each advisory, whether the versions asked about so far are inside its ranges. */
   readonly #covered = new Map<string, Map<string, boolean>>();
 
@@ -30,14 +31,14 @@ export class Advisories {
     const known = this.#covered.get(advisory.advisory_id)!;
     let covered = known.get(version);
     if (covered === undefined) {
-      covered = inRanges(version, advisory.ranges);
+      covered = inRanges(ecosystemOf(advisory.package), version, advisory.ranges);
       known.set(version, covered);
     }
     return covered;
   }
 
-  ofPackage(packageName: string): Advisory[] {
-    const ids = this.#idsByPackage.get(packageName) ?? [];
+  ofPackage(name: PackageKey): Advisory[] {
+    const ids = this.#idsByPackage.get(name) ?? [];
     return ids.map((id) => this.byId.get(id)!);
   }
 }

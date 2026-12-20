@@ -1,12 +1,17 @@
 /** The optional query parameters of `GET /exposures`. */
 import type { ExposurePage } from "../domain/queries.ts";
-import { invalid, isId } from "./fields.ts";
+import { ecosystem, invalid, isId } from "./fields.ts";
 
 const DEFAULT_LIMIT = 100;
 const LARGEST_LIMIT = 500;
 
-export function readExposureQuery(query: URLSearchParams): Pick<ExposurePage, "limit" | "after"> {
-  return { limit: limit(query.get("limit")), after: after(query.get("after")) };
+export function readExposureQuery(query: URLSearchParams): Omit<ExposurePage, "deploymentIds"> {
+  const within = query.get("ecosystem");
+  return {
+    limit: limit(query.get("limit")),
+    after: after(query.get("after")),
+    ecosystem: within === null ? null : ecosystem(within),
+  };
 }
 
 function limit(text: string | null): number {

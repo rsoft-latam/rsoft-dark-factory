@@ -1,13 +1,13 @@
 /** The requests that change state, once their bodies are known to be well formed. */
-import type { Range } from "../version.ts";
+import type { PackageKey, Range } from "../versions/index.ts";
 import type { Caller } from "./callers.ts";
 
 export type Command =
-  | { readonly type: "release"; readonly package: string; readonly version: string; readonly day: number }
+  | { readonly type: "release"; readonly package: PackageKey; readonly version: string; readonly day: number }
   | {
       readonly type: "advisory";
       readonly advisory_id: string;
-      readonly package: string;
+      readonly package: PackageKey;
       readonly ranges: readonly Range[];
       readonly severity: number;
       readonly likelihood: number;
@@ -17,7 +17,7 @@ export type Command =
   | {
       readonly type: "scan";
       readonly deployment_id: string;
-      readonly packages: readonly { readonly package: string; readonly version: string }[];
+      readonly packages: readonly { readonly package: PackageKey; readonly version: string }[];
       readonly day: number;
     }
   | {
@@ -28,4 +28,14 @@ export type Command =
       readonly day: number;
     }
   | { readonly type: "token"; readonly caller: Caller; readonly token: string; readonly day: number }
-  | { readonly type: "plan"; readonly slots: number; readonly day: number };
+  | { readonly type: "plan"; readonly slots: number; readonly day: number }
+  | { readonly type: "yank"; readonly package: PackageKey; readonly version: string; readonly day: number }
+  | {
+      readonly type: "freeze";
+      readonly deployment_id: string;
+      readonly from: number;
+      readonly until: number;
+      readonly day: number;
+      /** Who asks: a team may freeze only its own deployments. */
+      readonly by: Caller;
+    };

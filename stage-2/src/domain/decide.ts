@@ -1,5 +1,5 @@
 /** Whether the state allows a command, and what exactly it will change. */
-import { digestToken } from "./callers.ts";
+import { digestToken, maySee } from "./callers.ts";
 import type { Command } from "./commands.ts";
 import type { Effect } from "./effects.ts";
 import type { Fleet } from "./fleet.ts";
@@ -36,6 +36,24 @@ export function decide(fleet: Fleet, command: Command, planning: Planning): Effe
       return command;
     case "change":
       return command;
+    case "yank": {
+      const release = fleet.catalog.find(command.package, command.version);
+      if (!release) {
+        throw new Refusal("unknown_release", `${command.package} ${command.version} is not released`);
+      }
+      if (release.yanked) {
+        throw new Refusal("already_yanked", `${command.package} ${release.version} is yanked`);
+      }
+      return command;
+    }
+    case "freeze": {
+      const { by, ...effect } = command;
+      const deployment = fleet.deployments.get(command.deployment_id);
+      if (!deployment || !maySee(by, deployment)) {
+        throw new Refusal("not_found", "there is no such deployment");
+      }
+      return effect;
+    }
     case "token": {
       const { caller, token, day } = command;
       if (caller.role === "team" && !fleet.teams.has(caller.team_id)) {

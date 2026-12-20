@@ -2,6 +2,7 @@
  * The file that outlives the process. Its first line is the state at the last reset, import or
  * creation, and every further line is one entry, written before the request is answered. A line
  * counts only with its newline, so a write cut short by a kill is as if it never happened.
+ * The name has the stage in it: entries of a stage-1 journal mean something else.
  */
 import {
   closeSync, existsSync, fsyncSync, ftruncateSync, mkdirSync, openSync, readFileSync, renameSync,
@@ -18,7 +19,7 @@ export class Journal {
 
   constructor(folder: string) {
     mkdirSync(folder, { recursive: true });
-    this.#path = join(folder, "journal.ndjson");
+    this.#path = join(folder, "journal-2.ndjson");
   }
 
   /** The complete lines, oldest first; none for a new journal. Later lines go after them. */

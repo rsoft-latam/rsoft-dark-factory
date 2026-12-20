@@ -7,11 +7,20 @@ import type { Command } from "./commands.ts";
 import type { Fleet } from "./fleet.ts";
 import type { Advisory, Deployment, Upgrade } from "./model.ts";
 import type { Answer } from "./answers.ts";
-import { advisoryAnswer, deploymentAnswer, planAnswer, releaseAnswer, tokenAnswer } from "./answers.ts";
+import {
+  advisoryAnswer, deploymentAnswer, freezeAnswer, planAnswer, releaseAnswer, tokenAnswer, yankAnswer,
+} from "./answers.ts";
 
 export type Effect =
-  | Exclude<Command, { type: "token" | "plan" }>
+  | Exclude<Command, { type: "token" | "plan" | "freeze" }>
   | { readonly type: "token"; readonly caller: Caller; readonly digest: string; readonly day: number }
+  | {
+      readonly type: "freeze";
+      readonly deployment_id: string;
+      readonly from: number;
+      readonly until: number;
+      readonly day: number;
+    }
   | {
       readonly type: "plan";
       readonly slots: number;
@@ -30,7 +39,7 @@ export function applyEffect(fleet: Fleet, effect: Effect): Answer {
 function change(fleet: Fleet, effect: Effect): Answer {
   switch (effect.type) {
     case "release": {
-      const release = { package: effect.package, version: effect.version, day: effect.day };
+      const release = { package: effect.package, version: effect.version, day: effect.day, yanked: false };
       fleet.catalog.add(release);
       return releaseAnswer(release);
     }
@@ -55,7 +64,10 @@ function change(fleet: Fleet, effect: Effect): Answer {
     }
     case "scan": {
       const deployment = deploymentOf(fleet, effect.deployment_id);
-      const running = effect.packages.map((one) => fleet.catalog.find(one.package, one.version)!);
+      const running = effect.packages.map((one) => ({
+        release: fleet.catalog.find(one.package, one.version)!,
+        written: one.version,
+      }));
       fleet.recordScan(deployment, running, effect.day);
       return deploymentAnswer(deployment);
     }
@@ -64,6 +76,17 @@ function change(fleet: Fleet, effect: Effect): Answer {
       deployment.criticality = effect.criticality ?? deployment.criticality;
       deployment.windows = effect.windows ?? deployment.windows;
       return deploymentAnswer(deployment);
+    }
+    case "yank": {
+      const release = fleet.catalog.find(effect.package, effect.version)!;
+      release.yanked = true;
+      return yankAnswer(release, effect.day);
+    }
+    case "freeze": {
+      const { deployment_id, from, until, day } = effect;
+      const deployment = deploymentOf(fleet, deployment_id);
+      deployment.frozen = [...deployment.frozen, { from, until }];
+      return freezeAnswer(deployment_id, from, until, day);
     }
     case "token":
       fleet.callers.give(effect.caller, effect.digest);

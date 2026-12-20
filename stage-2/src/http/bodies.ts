@@ -2,10 +2,10 @@
 import type { Caller } from "../domain/callers.ts";
 import type { Command } from "../domain/commands.ts";
 import type { Setup } from "../service/service.ts";
-import { compareVersions } from "../version.ts";
-import type { Range } from "../version.ts";
+import { compareVersions, ecosystemOf } from "../versions/index.ts";
+import type { Ecosystem, Range } from "../versions/index.ts";
 import {
-  day, distinct, id, integer, invalid, list, object, packageName, token, version,
+  day, distinct, id, integer, invalid, list, object, packageOf, token, version,
 } from "./fields.ts";
 
 export function readSetup(body: unknown): Setup {
@@ -35,20 +35,23 @@ export function readSetup(body: unknown): Setup {
 }
 
 export function readRelease(body: unknown): Command {
-  const fields = object(body, ["package", "version", "day"]);
+  const fields = object(body, ["package", "version", "day"], ["ecosystem"]);
   return { type: "release", ...packageVersion(fields), day: day(fields) };
 }
 
 export function readAdvisory(body: unknown): Command {
-  const fields = object(body, [
-    "advisory_id", "package", "ranges", "severity", "likelihood", "day",
-  ]);
-  const ranges = list(fields["ranges"], "ranges", range);
+  const fields = object(
+    body,
+    ["advisory_id", "package", "ranges", "severity", "likelihood", "day"],
+    ["ecosystem"],
+  );
+  const key = packageOf(fields);
+  const ranges = list(fields["ranges"], "ranges", (one) => range(one, ecosystemOf(key)));
   if (ranges.length < 1 || ranges.length > 10) throw invalid("ranges must hold 1 to 10 ranges");
   return {
     type: "advisory",
     advisory_id: id(fields["advisory_id"], "advisory_id"),
-    package: packageName(fields["package"]),
+    package: key,
     ranges,
     severity: integer(fields["severity"], "severity", 0, 100),
     likelihood: integer(fields["likelihood"], "likelihood", 0, 1000),
@@ -63,7 +66,7 @@ export function readExploited(body: unknown, advisoryId: string): Command {
 export function readScan(body: unknown, deploymentId: string): Command {
   const fields = object(body, ["day", "packages"]);
   const packages = list(fields["packages"], "packages", (one) =>
-    packageVersion(object(one, ["package", "version"])),
+    packageVersion(object(one, ["package", "version"], ["ecosystem"])),
   );
   distinct(packages.map((one) => one.package), "package");
   return { type: "scan", deployment_id: deploymentId, packages, day: day(fields) };
@@ -93,6 +96,20 @@ export function readPlan(body: unknown): Command {
   return { type: "plan", slots: integer(fields["slots"], "slots", 0, 1000), day: day(fields) };
 }
 
+export function readYank(body: unknown): Command {
+  const fields = object(body, ["package", "version", "day"], ["ecosystem"]);
+  return { type: "yank", ...packageVersion(fields), day: day(fields) };
+}
+
+export function readFreeze(body: unknown, caller: Caller): Command {
+  const fields = object(body, ["deployment_id", "from", "until", "day"]);
+  const today = day(fields);
+  const from = integer(fields["from"], "from", today);
+  const until = integer(fields["until"], "until", from);
+  const deployment_id = id(fields["deployment_id"], "deployment_id");
+  return { type: "freeze", deployment_id, from, until, day: today, by: caller };
+}
+
 function renewedCaller(role: unknown, teamId: unknown, given: string[]): Caller {
   if (given.includes("role") === given.includes("team_id")) {
     throw invalid("exactly one of role and team_id must be given");
@@ -103,24 +120,24 @@ function renewedCaller(role: unknown, teamId: unknown, given: string[]): Caller 
 }
 
 function packageVersion(fields: Readonly<Record<string, unknown>>) {
-  return {
-    package: packageName(fields["package"]),
-    version: version(fields["version"], "version"),
-  };
+  const key = packageOf(fields);
+  return { package: key, version: version(fields["version"], "version", ecosystemOf(key)) };
 }
 
-function range(value: unknown): Range {
+function range(value: unknown, ecosystem: Ecosystem): Range {
   const fields = object(value, ["introduced", "fixed"]);
-  const introduced = versionOrNull(fields["introduced"], "introduced");
-  const fixed = versionOrNull(fields["fixed"], "fixed");
-  if (introduced !== null && fixed !== null && compareVersions(introduced, fixed) >= 0) {
-    throw invalid("introduced must be older than fixed");
+  const introduced = versionOrNull(fields["introduced"], "introduced", ecosystem);
+  const fixed = versionOrNull(fields["fixed"], "fixed", ecosystem);
+  if (introduced !== null && fixed !== null) {
+    if (compareVersions(ecosystem, introduced, fixed) >= 0) {
+      throw invalid("introduced must be older than fixed");
+    }
   }
   return { introduced, fixed };
 }
 
-function versionOrNull(value: unknown, name: string): string | null {
-  return value === null ? null : version(value, name);
+function versionOrNull(value: unknown, name: string, ecosystem: Ecosystem): string | null {
+  return value === null ? null : version(value, name, ecosystem);
 }
 
 function criticality(value: unknown): number {

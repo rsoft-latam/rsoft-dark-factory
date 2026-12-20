@@ -3,7 +3,7 @@ import { Advisories } from "./advisories.ts";
 import { Callers } from "./callers.ts";
 import { Catalog } from "./catalog.ts";
 import { ExposureBook } from "./exposures.ts";
-import type { Advisory, Deployment, Plan, Release } from "./model.ts";
+import type { Advisory, Deployment, Installed, Plan } from "./model.ts";
 import { compareText } from "./order.ts";
 
 export interface NewDeployment {
@@ -37,7 +37,7 @@ export class Fleet {
     this.deployments = new Map(
       inOrder.map((one) => [
         one.deployment_id,
-        { ...one, running: [], packages: new Map(), last_scan_day: null },
+        { ...one, frozen: [], running: [], packages: new Map(), last_scan_day: null },
       ]),
     );
     this.exposures = new ExposureBook([...this.deployments.keys()]);
@@ -54,7 +54,7 @@ export class Fleet {
   }
 
   /** Records what a deployment runs, and opens and closes its exposures accordingly. */
-  recordScan(deployment: Deployment, running: readonly Release[], day: number): void {
+  recordScan(deployment: Deployment, running: readonly Installed[], day: number): void {
     const before = deployment.packages;
     setRunning(deployment, running, day);
     const after = deployment.packages;
@@ -78,8 +78,12 @@ export class Fleet {
 }
 
 /** Sets what a deployment runs, without judging its exposures. */
-export function setRunning(deployment: Deployment, running: readonly Release[], day: number | null) {
-  deployment.running = [...running].sort((a, b) => compareText(a.package, b.package));
-  deployment.packages = new Map(deployment.running.map((one) => [one.package, one.version]));
+export function setRunning(deployment: Deployment, running: readonly Installed[], day: number | null) {
+  deployment.running = [...running].sort((a, b) =>
+    compareText(a.release.package, b.release.package),
+  );
+  deployment.packages = new Map(
+    deployment.running.map(({ release }) => [release.package, release.version]),
+  );
   deployment.last_scan_day = day;
 }

@@ -1,15 +1,15 @@
 /** Every endpoint: who may call it, how its input is read and what it answers. */
 import type { Answer } from "../domain/answers.ts";
-import { json } from "../domain/answers.ts";
+import { advisoryAnswer, deploymentAnswer, json } from "../domain/answers.ts";
+import { maySee } from "../domain/callers.ts";
 import type { Caller } from "../domain/callers.ts";
 import type { Command } from "../domain/commands.ts";
 import type { Advisory, Deployment } from "../domain/model.ts";
 import { listExposures, summarize } from "../domain/queries.ts";
 import { Refusal } from "../domain/refusal.ts";
-import { deploymentAnswer } from "../domain/answers.ts";
 import type { Service } from "../service/service.ts";
 import {
-  readAdvisory, readChange, readExploited, readPlan, readRelease, readScan, readToken,
+  readAdvisory, readChange, readExploited, readFreeze, readPlan, readRelease, readScan, readToken, readYank,
 } from "./bodies.ts";
 import { readExposureQuery } from "./queries.ts";
 
@@ -27,7 +27,7 @@ export interface CommandRoute extends Endpoint {
   readonly method: "POST";
   /** Throws `not_found` for an unknown id in the path. */
   readonly find?: (service: Service, id: string) => unknown;
-  readonly read: (body: unknown, id: string) => Command;
+  readonly read: (body: unknown, id: string, caller: Caller) => Command;
 }
 
 export interface QueryRoute extends Endpoint {
@@ -61,6 +61,13 @@ const commands: CommandRoute[] = [
     read: readChange,
   },
   { method: "POST", path: ["plans"], roles: ["ops"], read: readPlan },
+  { method: "POST", path: ["yanks"], roles: ["feed"], read: readYank },
+  {
+    method: "POST",
+    path: ["freezes"],
+    roles: ["team", "ops"],
+    read: (body, _id, caller) => readFreeze(body, caller),
+  },
 ];
 
 const queries: QueryRoute[] = [
@@ -68,7 +75,7 @@ const queries: QueryRoute[] = [
     method: "GET",
     path: ["advisories", "*"],
     roles: ["ops"],
-    answer: (service, _caller, id) => json(200, { advisory: findAdvisory(service, id) }),
+    answer: (service, _caller, id) => advisoryAnswer(200, findAdvisory(service, id)),
   },
   {
     method: "GET",
@@ -126,8 +133,4 @@ function visibleIds(service: Service, caller: Caller): string[] {
     if (maySee(caller, deployment)) ids.push(deployment.deployment_id);
   }
   return ids;
-}
-
-function maySee(caller: Caller, deployment: Deployment): boolean {
-  return caller.role !== "team" || caller.team_id === deployment.team_id;
 }

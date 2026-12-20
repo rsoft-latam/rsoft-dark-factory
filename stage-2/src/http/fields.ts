@@ -1,6 +1,7 @@
 /** Reading single values out of a JSON body. Anything unexpected is `validation_failed`. */
 import { Refusal } from "../domain/refusal.ts";
-import { parseVersion } from "../version.ts";
+import { ECOSYSTEMS, packageKey, parseVersion } from "../versions/index.ts";
+import type { Ecosystem, PackageKey } from "../versions/index.ts";
 
 export type Fields = Readonly<Record<string, unknown>>;
 
@@ -52,15 +53,25 @@ export function id(value: unknown, name: string): string {
   return value;
 }
 
-export function packageName(value: unknown): string {
-  if (typeof value !== "string" || !PACKAGE_NAME.test(value)) {
-    throw invalid("package must be a package name");
+export function ecosystem(value: unknown): Ecosystem {
+  if (!(ECOSYSTEMS as readonly unknown[]).includes(value)) {
+    throw invalid(`ecosystem must be one of ${ECOSYSTEMS.join(", ")}`);
   }
-  return value;
+  return value as Ecosystem;
 }
 
-export function version(value: unknown, name: string): string {
-  if (!parseVersion(value)) throw invalid(`${name} must be a version, MAJOR.MINOR.PATCH`);
+/** The package an object names with `package` and, outside `plain`, `ecosystem`. */
+export function packageOf(fields: Fields): PackageKey {
+  const within = Object.hasOwn(fields, "ecosystem") ? ecosystem(fields["ecosystem"]) : "plain";
+  const name = fields["package"];
+  if (typeof name !== "string" || !PACKAGE_NAME.test(name)) {
+    throw invalid("package must be a package name");
+  }
+  return packageKey(within, name);
+}
+
+export function version(value: unknown, name: string, within: Ecosystem): string {
+  if (parseVersion(within, value) === null) throw invalid(`${name} must be a version of ${within}`);
   return value as string;
 }
 

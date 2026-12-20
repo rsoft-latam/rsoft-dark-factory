@@ -48,13 +48,13 @@ export function send(service: Service, command: Command, key = `key-${keys++}`) 
   return { status, body: shown(body) as any };
 }
 
-export function release(service: Service, version: string, day = 0, name = "libz") {
+export function release(service: Service, version: string, day = 0, name = "plain/libz") {
   return send(service, { type: "release", package: name, version, day });
 }
 
 export function advise(service: Service, advisoryId: string, day: number, more: object = {}) {
   return send(service, {
-    type: "advisory", advisory_id: advisoryId, package: "libz",
+    type: "advisory", advisory_id: advisoryId, package: "plain/libz",
     ranges: [{ introduced: "1.0.0", fixed: "1.2.0" }],
     severity: 75, likelihood: 100, day, ...more,
   });

@@ -11,21 +11,21 @@ function published() {
 
 test("an exposure opens through a scan or through the publication, whichever is later", () => {
   const service = published();
-  scan(service, "d1", 1, { libz: "1.0.0" });
+  scan(service, "d1", 1, { "plain/libz": "1.0.0" });
   advise(service, "A1", 4);
-  scan(service, "d2", 6, { libz: "1.1.0" });
+  scan(service, "d2", 6, { "plain/libz": "1.1.0" });
   assert.deepEqual(open(service), ["d1 A1 1.0.0 4 34", "d2 A1 1.1.0 6 36"]);
 });
 
 test("a move inside the ranges keeps the exposure; leaving them and coming back opens a new one", () => {
   const service = published();
   advise(service, "A1", 0);
-  scan(service, "d1", 1, { libz: "1.0.0" });
-  scan(service, "d1", 3, { libz: "1.1.0" });
+  scan(service, "d1", 1, { "plain/libz": "1.0.0" });
+  scan(service, "d1", 3, { "plain/libz": "1.1.0" });
   assert.deepEqual(open(service), ["d1 A1 1.1.0 1 31"]);
-  scan(service, "d1", 4, { libz: "1.2.0" });
+  scan(service, "d1", 4, { "plain/libz": "1.2.0" });
   assert.deepEqual(open(service), []);
-  scan(service, "d1", 9, { libz: "1.1.0" });
+  scan(service, "d1", 9, { "plain/libz": "1.1.0" });
   assert.deepEqual(open(service), ["d1 A1 1.1.0 9 39"]);
   scan(service, "d1", 10, {});
   assert.deepEqual(open(service), []);
@@ -33,7 +33,7 @@ test("a move inside the ranges keeps the exposure; leaving them and coming back 
 
 test("the fix-by day follows the severity at its edges", () => {
   const service = published();
-  scan(service, "d1", 0, { libz: "1.0.0" });
+  scan(service, "d1", 0, { "plain/libz": "1.0.0" });
   const severities = [100, 90, 89, 70, 69, 40, 39, 0];
   severities.forEach((severity, i) => advise(service, `A${i}`, 10, { severity }));
   assert.deepEqual(
@@ -45,7 +45,7 @@ test("the fix-by day follows the severity at its edges", () => {
 test("the summary weighs exploited and overdue exposures, overdue from the day after fix-by", () => {
   const service = published();
   advise(service, "A1", 0, { severity: 90 });
-  scan(service, "d1", 0, { libz: "1.0.0" });
+  scan(service, "d1", 0, { "plain/libz": "1.0.0" });
   assert.equal(summarize(service.fleet).risk, 3 * 90);
   send(service, { type: "exploited", advisory_id: "A1", day: 7 });
   assert.deepEqual(summarize(service.fleet), {
@@ -61,10 +61,10 @@ test("the summary weighs exploited and overdue exposures, overdue from the day a
 test("pages continue after any pair of ids, also one that is not listed", () => {
   const service = published();
   for (const id of ["A-", "A.", "A1", "a"]) advise(service, id, 0);
-  for (const id of ["d1", "d2"]) scan(service, id, 0, { libz: "1.0.0" });
+  for (const id of ["d1", "d2"]) scan(service, id, 0, { "plain/libz": "1.0.0" });
   const page = (limit: number, after: [string, string] | null) => {
     const listed = listExposures(service.fleet, {
-      deploymentIds: ["d1", "d2"], limit,
+      deploymentIds: ["d1", "d2"], limit, ecosystem: null,
       after: after && { deployment_id: after[0], advisory_id: after[1] },
     });
     return [listed.exposures.map((one) => `${one.deployment_id}/${one.advisory_id}`), listed.has_more];

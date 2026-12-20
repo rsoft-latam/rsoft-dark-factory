@@ -10,6 +10,7 @@ const STATUS = {
   already_exists: 409,
   already_exploited: 409,
   already_planned: 409,
+  already_yanked: 409,
   unknown_release: 409,
   idempotency_key_reuse: 409,
   validation_failed: 422,

@@ -14,9 +14,9 @@ function lived(folder?: string): Service {
   for (const version of ["1.0.0", "1.1.0", "1.2.0"]) release(service, version);
   release(service, "1.0.0");
   advise(service, "A1", 1, { ranges: [{ introduced: null, fixed: "1.2.0" }] });
-  scan(service, "d1", 2, { libz: "1.0.0" });
-  scan(service, "d2", 2, { libz: "1.1.0" });
-  scan(service, "d1", 3, { libz: "1.1.0" });
+  scan(service, "d1", 2, { "plain/libz": "1.0.0" });
+  scan(service, "d2", 2, { "plain/libz": "1.1.0" });
+  scan(service, "d1", 3, { "plain/libz": "1.1.0" });
   send(service, { type: "change", deployment_id: "d2", windows: [5, 0], day: 4 });
   send(service, { type: "exploited", advisory_id: "A1", day: 5 });
   send(service, { type: "token", caller: { role: "feed" }, token: "feed-\ud83d\ude00", day: 5 });
@@ -38,7 +38,7 @@ test("a service that starts again continues where the last answer left it", () =
 
 test("a last line cut short is dropped, and the journal goes on after it", () => {
   const folder = temporaryFolder();
-  const file = join(folder, "journal.ndjson");
+  const file = join(folder, "journal-2.ndjson");
   const before = lived(folder).export().toString();
   appendFileSync(file, '{"caller":"ops","key":"half"');
   const second = startService(folder);
@@ -67,7 +67,7 @@ test("an import of anything else is refused and changes nothing", () => {
   const document = JSON.parse(before);
   const edited = { ...document, state: document.state.replace("A1", "A2") };
   const foreign = [null, [], {}, "x", 5, edited, { ...document, more: 1 },
-    { ...document, format: "exposure-state/2" }, { seal: document.seal, state: document.state }];
+    { ...document, format: "exposure-state/3" }, { seal: document.seal, state: document.state }];
   for (const one of foreign) {
     assert.throws(() => service.import(one), { code: "validation_failed" });
   }
@@ -78,13 +78,13 @@ test("an answer is repeated as it was, whatever happened since", () => {
   const service = freshService();
   release(service, "1.0.0");
   const command = {
-    type: "scan", deployment_id: "d1", packages: [{ package: "libz", version: "1.0.0" }], day: 1,
+    type: "scan", deployment_id: "d1", packages: [{ package: "plain/libz", version: "1.0.0" }], day: 1,
   } as const;
   const first = send(service, command, "k");
   send(service, { type: "change", deployment_id: "d1", criticality: 1, windows: [6], day: 2 });
   scan(service, "d1", 3, {});
   assert.deepEqual(send(service, command, "k"), first);
-  const early = { type: "release", package: "libz", version: "3.0.0", day: 1 } as const;
+  const early = { type: "release", package: "plain/libz", version: "3.0.0", day: 1 } as const;
   const refused = send(service, early, "late");
   assert.equal(refused.body.error.code, "stale_time");
   assert.deepEqual(send(service, early, "late"), refused);

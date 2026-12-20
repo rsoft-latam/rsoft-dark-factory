@@ -4,14 +4,14 @@ import { brokenRule } from "../../src/domain/plan-rules.ts";
 import type { Upgrade } from "../../src/domain/model.ts";
 import { advise, freshService, release, scan, send } from "./support.ts";
 
-const good: Upgrade = { deployment_id: "d1", package: "libz", version: "1.2.0" };
+const good: Upgrade = { deployment_id: "d1", package: "plain/libz", version: "1.2.0" };
 
 function exposed(planner?: () => Upgrade[]) {
   const service = freshService(undefined, planner);
   for (const version of ["0.9.0", "1.0.0", "1.1.0", "1.2.0"]) release(service, version);
-  release(service, "1.0.0", 0, "libq");
+  release(service, "1.0.0", 0, "plain/libq");
   advise(service, "A1", 0);
-  scan(service, "d1", 0, { libz: "1.0.0" });
+  scan(service, "d1", 0, { "plain/libz": "1.0.0" });
   return service;
 }
 
@@ -20,14 +20,14 @@ test("a plan may hold only allowed upgrades", () => {
   const broken = (upgrades: Upgrade[], day = 7, slots = 1) => brokenRule(fleet, day, slots, upgrades);
   assert.equal(broken([good]), null);
   assert.equal(broken([{ ...good, version: "1.1.0" }]), null);
-  assert.match(broken([good], 8)!, /windows/);
+  assert.match(broken([good], 8)!, /not a day/);
   assert.match(broken([{ ...good, version: "1.0.0" }])!, /not newer/);
   assert.match(broken([{ ...good, version: "0.9.0" }])!, /not newer/);
   assert.match(broken([{ ...good, version: "7.0.0" }])!, /not released/);
-  assert.match(broken([{ ...good, package: "libq", version: "1.0.0" }])!, /does not run/);
+  assert.match(broken([{ ...good, package: "plain/libq", version: "1.0.0" }])!, /does not run/);
   assert.match(broken([{ ...good, deployment_id: "d9" }])!, /unknown/);
   assert.match(broken([good, { ...good, version: "1.1.0" }], 7, 2)!, /two upgrades/);
-  assert.match(broken([good], 7, 0)!, /0 slots/);
+  assert.match(broken([good], 7, 0)!, /of 0/);
 });
 
 test("slots may stay free only when nothing more would close an exposure", () => {
@@ -36,7 +36,7 @@ test("slots may stay free only when nothing more would close an exposure", () =>
   assert.equal(brokenRule(service.fleet, 7, 5, [good]), null);
   assert.equal(brokenRule(service.fleet, 8, 5, []), null);
   advise(service, "A2", 0, { ranges: [{ introduced: "1.2.0", fixed: null }] });
-  scan(service, "d1", 0, { libz: "1.2.0" });
+  scan(service, "d1", 0, { "plain/libz": "1.2.0" });
   assert.equal(brokenRule(service.fleet, 7, 5, []), null);
 });
 
@@ -46,7 +46,8 @@ test("a planner that fails or breaks a rule is replaced by the starting policy",
   for (const planner of bad) {
     const { status, body } = send(exposed(planner), { type: "plan", slots: 2, day: 7 });
     assert.equal(status, 201);
-    assert.deepEqual(body.plan, { day: 7, slots: 2, upgrades: [good] });
+    const upgrades = [{ deployment_id: "d1", ecosystem: "plain", package: "libz", version: "1.2.0" }];
+    assert.deepEqual(body.plan, { day: 7, slots: 2, upgrades });
   }
 });
 
@@ -54,6 +55,6 @@ test("a day has one plan, and a plan changes nothing a deployment runs", () => {
   const service = exposed();
   assert.equal(send(service, { type: "plan", slots: 1, day: 7 }).status, 201);
   assert.equal(send(service, { type: "plan", slots: 1, day: 7 }).body.error.code, "already_planned");
-  assert.equal(service.fleet.deployments.get("d1")!.packages.get("libz"), "1.0.0");
+  assert.equal(service.fleet.deployments.get("d1")!.packages.get("plain/libz"), "1.0.0");
   assert.equal(service.fleet.exposures.all().length, 1);
 });

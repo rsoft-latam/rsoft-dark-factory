@@ -48,6 +48,7 @@ async function handle(
   response.writeHead(reply.status, {
     "Content-Type": "application/json",
     "Content-Length": bytes.length,
+    ...reply.headers,
   });
   response.end(bytes);
 }

@@ -1,5 +1,6 @@
 /** Who may call the service, and the tokens they prove it with. */
 import { createHash } from "node:crypto";
+import type { Deployment } from "./model.ts";
 
 export type Caller =
   | { readonly role: "feed" | "scanner" | "ops" }
@@ -8,6 +9,11 @@ export type Caller =
 /** A name for the caller that stays the same when it gets a new token. */
 export function callerName(caller: Caller): string {
   return caller.role === "team" ? `team/${caller.team_id}` : caller.role;
+}
+
+/** Whether a deployment exists for this caller: another team's does not. */
+export function maySee(caller: Caller, deployment: Deployment): boolean {
+  return caller.role !== "team" || caller.team_id === deployment.team_id;
 }
 
 /** Tokens are kept, on disk too, only as digests: a token is never needed back. */
