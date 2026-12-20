@@ -56,6 +56,24 @@ docker stop exposure-1 && docker start exposure-1     # stop and continue with t
 docker rm -f exposure-1                               # remove it, and the state with it
 ```
 
+## When the planner fails
+
+The service checks every plan against the rules before it answers. If its own planner fails or breaks a
+rule, that day's plan comes from the starting policy instead. The caller still gets a valid plan, and
+the log gets one line saying why:
+
+```
+plan for day 3: using the starting policy, because the planner gave: <what went wrong>
+```
+
+Such a line means a defect in the planner. To look for them:
+
+```sh
+docker logs exposure-1 2>&1 | grep 'using the starting policy'
+```
+
+No output means that it has not happened since the container was created.
+
 ## Tests
 
 They need Node 24 on your machine and nothing to install. From this folder:
