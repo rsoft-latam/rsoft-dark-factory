@@ -19,12 +19,12 @@ export default function (): void {
       ['POST', '/advisories/A1/exploited', { day: 0 }, ['feed']],
       ['POST', '/deployments/d1/scans', { day: 0, packages: [] }, ['scanner']],
       ['POST', '/deployments/d1/changes', { day: 0, criticality: 3 }, ['ops']],
-      ['POST', '/tokens', { team_id: 't2', token: 'tok-other', day: 0 }, ['ops']],
       ['POST', '/plans', { day: 0, slots: 1 }, ['ops']],
       ['GET', '/advisories/A1', undefined, ['ops']],
       ['GET', '/deployments/d1', undefined, ['ops', 't1']],
       ['GET', '/exposures', undefined, ['ops', 't1', 't2']],
       ['GET', '/summary', undefined, ['ops']],
+      ['POST', '/tokens', { team_id: 't2', token: 'tok-other', day: 0 }, ['ops']], // last: it takes t2's token away
     ];
     for (const [method, path, body, allowed] of calls) {
       const call = (token: string | null, headers = {}): Promise<Reply> =>
