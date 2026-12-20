@@ -1,0 +1,81 @@
+/**
+ * The changes an accepted command makes. An effect carries everything that was decided, so
+ * applying it again to the same state always gives the same result: the journal relies on it.
+ */
+import type { Caller } from "./callers.ts";
+import type { Command } from "./commands.ts";
+import type { Fleet } from "./fleet.ts";
+import type { Advisory, Deployment, Upgrade } from "./model.ts";
+import type { Answer } from "./answers.ts";
+import { advisoryAnswer, deploymentAnswer, planAnswer, releaseAnswer, tokenAnswer } from "./answers.ts";
+
+export type Effect =
+  | Exclude<Command, { type: "token" | "plan" }>
+  | { readonly type: "token"; readonly caller: Caller; readonly digest: string; readonly day: number }
+  | {
+      readonly type: "plan";
+      readonly slots: number;
+      readonly upgrades: readonly Upgrade[];
+      readonly day: number;
+    };
+
+/** Makes the change and returns the answer to the request that asked for it. */
+export function applyEffect(fleet: Fleet, effect: Effect): Answer {
+  const answer = change(fleet, effect);
+  fleet.day = Math.max(fleet.day, effect.day);
+  if (effect.type !== "plan" && effect.type !== "token") fleet.state = {};
+  return answer;
+}
+
+function change(fleet: Fleet, effect: Effect): Answer {
+  switch (effect.type) {
+    case "release": {
+      const release = { package: effect.package, version: effect.version, day: effect.day };
+      fleet.catalog.add(release);
+      return releaseAnswer(release);
+    }
+    case "advisory": {
+      const advisory: Advisory = {
+        advisory_id: effect.advisory_id,
+        package: effect.package,
+        ranges: effect.ranges,
+        severity: effect.severity,
+        likelihood: effect.likelihood,
+        published_day: effect.day,
+        exploited_day: null,
+      };
+      fleet.publishAdvisory(advisory);
+      return advisoryAnswer(201, advisory);
+    }
+    case "exploited": {
+      const known = fleet.advisories.get(effect.advisory_id)!;
+      const advisory = { ...known, exploited_day: effect.day };
+      fleet.advisories.replace(advisory);
+      return advisoryAnswer(200, advisory);
+    }
+    case "scan": {
+      const deployment = deploymentOf(fleet, effect.deployment_id);
+      const running = effect.packages.map((one) => fleet.catalog.find(one.package, one.version)!);
+      fleet.recordScan(deployment, running, effect.day);
+      return deploymentAnswer(deployment);
+    }
+    case "change": {
+      const deployment = deploymentOf(fleet, effect.deployment_id);
+      deployment.criticality = effect.criticality ?? deployment.criticality;
+      deployment.windows = effect.windows ?? deployment.windows;
+      return deploymentAnswer(deployment);
+    }
+    case "token":
+      fleet.callers.give(effect.caller, effect.digest);
+      return tokenAnswer(effect.caller, effect.day);
+    case "plan": {
+      const plan = { day: effect.day, slots: effect.slots, upgrades: effect.upgrades };
+      fleet.plans.set(plan.day, plan);
+      return planAnswer(plan);
+    }
+  }
+}
+
+function deploymentOf(fleet: Fleet, deploymentId: string): Deployment {
+  return fleet.deployments.get(deploymentId)!;
+}

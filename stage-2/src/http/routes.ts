@@ -1,0 +1,133 @@
+/** Every endpoint: who may call it, how its input is read and what it answers. */
+import type { Answer } from "../domain/answers.ts";
+import { json } from "../domain/answers.ts";
+import type { Caller } from "../domain/callers.ts";
+import type { Command } from "../domain/commands.ts";
+import type { Advisory, Deployment } from "../domain/model.ts";
+import { listExposures, summarize } from "../domain/queries.ts";
+import { Refusal } from "../domain/refusal.ts";
+import { deploymentAnswer } from "../domain/answers.ts";
+import type { Service } from "../service/service.ts";
+import {
+  readAdvisory, readChange, readExploited, readPlan, readRelease, readScan, readToken,
+} from "./bodies.ts";
+import { readExposureQuery } from "./queries.ts";
+
+type Role = Caller["role"];
+
+interface Endpoint {
+  readonly method: "GET" | "POST";
+  /** The parts of the path; `*` stands for an id. */
+  readonly path: readonly string[];
+  readonly roles: readonly Role[];
+}
+
+/** An endpoint that changes state, with an idempotency key. */
+export interface CommandRoute extends Endpoint {
+  readonly method: "POST";
+  /** Throws `not_found` for an unknown id in the path. */
+  readonly find?: (service: Service, id: string) => unknown;
+  readonly read: (body: unknown, id: string) => Command;
+}
+
+export interface QueryRoute extends Endpoint {
+  readonly method: "GET";
+  readonly answer: (service: Service, caller: Caller, id: string, query: URLSearchParams) => Answer;
+}
+
+const commands: CommandRoute[] = [
+  { method: "POST", path: ["tokens"], roles: ["ops"], read: readToken },
+  { method: "POST", path: ["releases"], roles: ["feed"], read: readRelease },
+  { method: "POST", path: ["advisories"], roles: ["feed"], read: readAdvisory },
+  {
+    method: "POST",
+    path: ["advisories", "*", "exploited"],
+    roles: ["feed"],
+    find: findAdvisory,
+    read: readExploited,
+  },
+  {
+    method: "POST",
+    path: ["deployments", "*", "scans"],
+    roles: ["scanner"],
+    find: findDeployment,
+    read: readScan,
+  },
+  {
+    method: "POST",
+    path: ["deployments", "*", "changes"],
+    roles: ["ops"],
+    find: findDeployment,
+    read: readChange,
+  },
+  { method: "POST", path: ["plans"], roles: ["ops"], read: readPlan },
+];
+
+const queries: QueryRoute[] = [
+  {
+    method: "GET",
+    path: ["advisories", "*"],
+    roles: ["ops"],
+    answer: (service, _caller, id) => json(200, { advisory: findAdvisory(service, id) }),
+  },
+  {
+    method: "GET",
+    path: ["deployments", "*"],
+    roles: ["team", "ops"],
+    answer: (service, caller, id) => deploymentAnswer(findVisible(service, caller, id)),
+  },
+  {
+    method: "GET",
+    path: ["exposures"],
+    roles: ["team", "ops"],
+    answer: (service, caller, _id, query) => {
+      const only = query.get("deployment_id");
+      const deploymentIds =
+        only === null
+          ? visibleIds(service, caller)
+          : [findVisible(service, caller, only).deployment_id];
+      const page = { deploymentIds, ...readExposureQuery(query) };
+      return json(200, listExposures(service.fleet, page));
+    },
+  },
+  {
+    method: "GET",
+    path: ["summary"],
+    roles: ["ops"],
+    answer: (service) =>
+      json(200, service.untilChange("summary", () => summarize(service.fleet))),
+  },
+];
+
+export const routes: readonly (CommandRoute | QueryRoute)[] = [...commands, ...queries];
+
+function findAdvisory(service: Service, id: string): Advisory {
+  const advisory = service.fleet.advisories.get(id);
+  if (!advisory) throw new Refusal("not_found", "there is no such advisory");
+  return advisory;
+}
+
+function findDeployment(service: Service, id: string): Deployment {
+  const deployment = service.fleet.deployments.get(id);
+  if (!deployment) throw new Refusal("not_found", "there is no such deployment");
+  return deployment;
+}
+
+/** A deployment the caller may see. Another team's is as unknown as one that does not exist. */
+function findVisible(service: Service, caller: Caller, id: string): Deployment {
+  const deployment = findDeployment(service, id);
+  if (!maySee(caller, deployment)) throw new Refusal("not_found", "there is no such deployment");
+  return deployment;
+}
+
+function visibleIds(service: Service, caller: Caller): string[] {
+  const ids: string[] = [];
+  for (const deployment of service.fleet.deployments.values()) {
+    if (maySee(caller, deployment)) ids.push(deployment.deployment_id);
+  }
+  return ids;
+}
+
+function maySee(caller: Caller, deployment: Deployment): boolean {
+  return caller.role !== "team" || caller.team_id === deployment.team_id;
+}
