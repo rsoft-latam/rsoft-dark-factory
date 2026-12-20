@@ -49,3 +49,17 @@ test("a day has one plan, and a plan changes nothing a deployment runs", () => {
   assert.equal(service.fleet.deployments.get("d1")!.packages.get("plain/libz"), "1.0.0");
   assert.equal(service.fleet.exposures.all().length, 1);
 });
+
+test("a list the planner gives again is checked against the new day and the new state", (t) => {
+  t.mock.method(console, "error", () => {});
+  const list = [good];
+  const service = exposed(() => list);
+  const plannedOn = (day: number) => send(service, { type: "plan", slots: 1, day }).body.plan.upgrades.length;
+  assert.equal(plannedOn(7), 1);
+  assert.equal(plannedOn(8), 0);
+  send(service, { type: "freeze", deployment_id: "d1", from: 14, until: 14, day: 8, by: { role: "ops" } });
+  assert.equal(plannedOn(14), 0);
+  assert.equal(plannedOn(21), 1);
+  scan(service, "d1", 21, { "plain/libz": "1.2.0" });
+  assert.equal(plannedOn(28), 0);
+});

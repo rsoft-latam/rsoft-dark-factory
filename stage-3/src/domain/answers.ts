@@ -5,7 +5,7 @@
 import { ecosystemOf, nameOf } from "../versions/index.ts";
 import type { PackageKey } from "../versions/index.ts";
 import type { Caller } from "./callers.ts";
-import type { Advisory, Deployment, DeploymentRecord, Plan, Release } from "./model.ts";
+import type { Advisory, Deployment, DeploymentRecord, Plan, Release, UpgradeGroup } from "./model.ts";
 import type { Refusal } from "./refusal.ts";
 
 /** Answers the stage-1 service gave are repeated as they were: they name no ecosystem. */
@@ -104,6 +104,10 @@ export function shown(body: AnswerBody): object {
   }
 }
 
+/** The texts of the latest upgrades shown: a burst of plans often repeats some. */
+const recentUpgrades = new Map<readonly UpgradeGroup[], { form: Form; text: string }>();
+const MOST_RECENT = 8;
+
 /**
  * The text an answer is sent as: the JSON of `shown`. A plan's text is put together by group,
  * because making and writing thousands of objects takes longer than making the plan.
@@ -111,11 +115,23 @@ export function shown(body: AnswerBody): object {
 export function textOf(body: AnswerBody): string {
   if (body.kind !== "plan") return JSON.stringify(shown(body));
   const { day, slots, groups } = body.plan;
+  const start = JSON.stringify({ day, slots }).slice(0, -1);
+  return `{"plan":${start},"upgrades":[${upgradesText(groups, body.form)}]}}`;
+}
+
+function upgradesText(groups: readonly UpgradeGroup[], form: Form): string {
+  const recent = recentUpgrades.get(groups);
+  if (recent?.form === form) return recent.text;
   const upgrades: string[] = [];
   for (const { package: key, version, deployment_ids } of groups) {
-    const rest = JSON.stringify({ ...packageFields(key, body.form), version }).slice(1);
+    const rest = JSON.stringify({ ...packageFields(key, form), version }).slice(1);
     for (const id of deployment_ids) upgrades.push(`{"deployment_id":${JSON.stringify(id)},${rest}`);
   }
-  const start = JSON.stringify({ day, slots }).slice(0, -1);
-  return `{"plan":${start},"upgrades":[${upgrades.join(",")}]}}`;
+  const text = upgrades.join(",");
+  recentUpgrades.set(groups, { form, text });
+  if (recentUpgrades.size > MOST_RECENT) {
+    const [oldest] = recentUpgrades.keys();
+    recentUpgrades.delete(oldest!);
+  }
+  return text;
 }

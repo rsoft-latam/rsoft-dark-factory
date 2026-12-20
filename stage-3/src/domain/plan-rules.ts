@@ -19,11 +19,37 @@ export function brokenRule(
   slots: number,
   groups: readonly UpgradeGroup[],
 ): string | null {
+  return notADay(fleet, day, groups) ?? brokenOnAnyDay(fleet, slots, groups);
+}
+
+/** A deployment in the plan that has no window on that day or is frozen, or null. */
+export function notADay(
+  fleet: Fleet,
+  day: number,
+  groups: readonly UpgradeGroup[],
+): string | null {
+  const open = new Set<string>();
+  for (const deployment of fleet.deployments.values()) {
+    if (isOpenOn(deployment, day)) open.add(deployment.deployment_id);
+  }
+  for (const { deployment_ids } of groups) {
+    const closed = deployment_ids.find((id) => !open.has(id));
+    if (closed !== undefined) return `it is not a day for ${closed}`;
+  }
+  return null;
+}
+
+/** What is wrong with the upgrades whatever the day is, or null. */
+export function brokenOnAnyDay(
+  fleet: Fleet,
+  slots: number,
+  groups: readonly UpgradeGroup[],
+): string | null {
   const used = slotsTaken(groups);
   if (used > slots) return `${used} slots used of ${slots}`;
   const moves: Moves = new Map();
   for (const group of groups) {
-    const why = groupNotAllowed(fleet, day, moves, group);
+    const why = groupNotAllowed(fleet, moves, group);
     if (why) return `${group.package} to ${group.version}: ${why}`;
   }
   return fleet.catalog.hasRequirements ? brokenRequirement(moves) : null;
@@ -36,7 +62,6 @@ function isOpenOn({ windows, frozen }: Deployment, day: number): boolean {
 /** What is wrong with the group on its own, or null. Adds its upgrades to the moves. */
 function groupNotAllowed(
   fleet: Fleet,
-  day: number,
   moves: Moves,
   { package: key, version, deployment_ids }: UpgradeGroup,
 ): string | null {
@@ -47,10 +72,7 @@ function groupNotAllowed(
     const deployment = fleet.deployments.get(id);
     if (!deployment) return `${id} is unknown`;
     let moved = moves.get(deployment);
-    if (!moved) {
-      if (!isOpenOn(deployment, day)) return `it is not a day for ${id}`;
-      moves.set(deployment, (moved = new Map()));
-    }
+    if (!moved) moves.set(deployment, (moved = new Map()));
     const running = deployment.packages.get(key);
     if (running === undefined) return `${id} does not run it`;
     if (compareVersions(ecosystemOf(key), version, running) <= 0) {
