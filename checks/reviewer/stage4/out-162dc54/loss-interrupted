@@ -1,0 +1,3 @@
+interrupted 990301: starting 335471671 service 64515172 removed 80.8%; slowest request 194 ms; plan median 39 max 82 ms; log lines 0 []
+interrupted 990302: starting 340458975 service 76270300 removed 77.6%; slowest request 107 ms; plan median 48 max 107 ms; log lines 0 []
+mean share removed 79.2%, lowest 77.6%

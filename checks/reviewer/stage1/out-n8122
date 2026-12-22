@@ -1,0 +1,3 @@
+seed 887013: starting 71697304 service 31009397 removed 56.7%; slowest request 42 ms; plan median 16 max 42 ms; log lines 0 []
+seed 887014: starting 89230405 service 37592980 removed 57.9%; slowest request 95 ms; plan median 21 max 95 ms; log lines 0 []
+mean share removed 57.3%, lowest 56.7%

@@ -1,0 +1,7 @@
+seed 7030 ok 2469 requests; days read again 323 exposures 54 with via 5 plans 52 upgrades 102
+seed 7031 ok 2400 requests; days read again 300 exposures 105 with via 38 plans 28 upgrades 54
+seed 7032 ok 2352 requests; days read again 284 exposures 44 with via 4 plans 27 upgrades 41
+STEP 552: rule 4: 1 of 2 slots, __proto__ could close A with {('crane', 'c9'): '1:101', ('crane', 'libz'): '1:0+Z0~-00'}
+ request ('POST', '/plans', {}, 'o0', 'k657856521', {'day': 2357, 'slots': 2})
+ want (201, {'plan': {'day': 2357, 'slots': 2, 'upgrades': '?'}})
+ have (201, {'plan': {'day': 2357, 'slots': 2, 'upgrades': [{'deployment_id': '10', 'ecosystem': 'crane', 'package': 'c9', 'version': '1:101'}]}})

@@ -1,0 +1,8 @@
+flag with since 6 on a document of day 10: 200 {'advisory': {'advisory_id': 'A', 'ecosystem': 'plain', 'package': 'lib', 'ranges': [{'introduced': None, 'fixed': None}], 'severity': 50, 'likelihood': 5, 'published_day': 3, 'exploited_day': 6, 'ame
+summary: (200, {'day': 12, 'open_exposures': 1, 'overdue': 0, 'exploited_open': 1, 'risk': 1500})
+starts after a kill; summary (200, {'day': 12, 'open_exposures': 1, 'overdue': 0, 'exploited_open': 1, 'risk': 1500})
+ok
+flag with since 6 on a document of day 10: 200 {'advisory': {'advisory_id': 'A', 'ecosystem': 'plain', 'package': 'lib', 'ranges': [{'introduced': None, 'fixed': None}], 'severity': 50, 'likelihood': 5, 'published_day': 3, 'exploited_day': 6, 'ame
+summary: (200, {'day': 12, 'open_exposures': 1, 'overdue': 0, 'exploited_open': 1, 'risk': 1500})
+starts after a kill; summary (200, {'day': 12, 'open_exposures': 1, 'overdue': 0, 'exploited_open': 1, 'risk': 1500})
+ok

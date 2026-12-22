@@ -26,12 +26,13 @@ kit's simulator. The same page looking at an earlier day:
 | `mandates/` | The standing instructions of each seat, exactly as the seats ran them | The operator, before the run |
 | `room.json` | The whole room of the submitted run, as downloaded from Band | Band |
 | `usage.json` | Models and token counts of the five seat sessions of the submitted run | `python -m harness usage` |
+| `checks/` | The `reviewer` seat's own scripts, logs and results, copied unedited from its scratch folder | The `reviewer` seat; copied in by the operator |
 | `docs/` | Two screenshots of the stage 4 dashboard, for this README | The operator, after the run |
 | `stage-1/` … `stage-4/` | One complete service per stage, each with its `Dockerfile`, `RUN.md` and `ARCHITECTURE.md` | The `builder`, `optimizer` and `designer` seats only |
 
 Nothing under `stage-N/` was written or edited by a person. The history up to `162dc54`
 is the band's, untouched: 95 commits, 37 by `builder`, 31 by `designer` and 27 by
-`optimizer`. The commits after it add only the files in the first five rows of the table.
+`optimizer`. The commits after it add only the files in the first six rows of the table.
 
 ## The run
 

@@ -1,0 +1,72 @@
+{
+  "revision": "028caac64ba178f24b3b88c6e48dd514611d7e90",
+  "track": "exposure",
+  "stages": {
+    "1": "pass"
+  },
+  "highest_contiguous": 1,
+  "started_at": "2026-12-20T15:06:25.560089+00:00",
+  "finished_at": "2026-12-20T15:06:29.307990+00:00",
+  "schema_version": 2,
+  "run_id": "73895bde65704f70a6bd4f4d7aeead2c",
+  "mode": "host",
+  "provenance": "working-tree",
+  "state": "completed",
+  "pytest_args": [],
+  "suite_digest": "38b26d267706c7b1889f172aadc38a05bb38e07c8000fff6078d7f89a516b97d",
+  "suite_digests": {
+    "1": "38b26d267706c7b1889f172aadc38a05bb38e07c8000fff6078d7f89a516b97d"
+  },
+  "checks": {
+    "1": {
+      "collected": 8,
+      "passed": 8,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "xfailed": 0,
+      "leaks": 0,
+      "fabrications": 0,
+      "economy": null,
+      "files": {
+        "stage_1/test_sample.py": {
+          "passed": 8,
+          "total": 8
+        }
+      }
+    }
+  },
+  "implementation_stage": "1",
+  "overshoot": null,
+  "claimed_stage": "1",
+  "share": 1.0,
+  "upgrade_sources": {
+    "2": {
+      "folder": "/Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/band-work/checks/reviewer/stage1/../repo/stage-1",
+      "revision": "028caac64ba178f24b3b88c6e48dd514611d7e90"
+    }
+  },
+  "probe": {
+    "suite": "2",
+    "status": "fail",
+    "checks": {
+      "collected": 12,
+      "passed": 0,
+      "failed": 1,
+      "errors": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "xfailed": 0,
+      "leaks": 0,
+      "fabrications": 0,
+      "economy": null,
+      "files": {
+        "stage_2/test_sample.py": {
+          "passed": 0,
+          "total": 12
+        }
+      }
+    }
+  }
+}

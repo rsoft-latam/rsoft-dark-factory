@@ -1,0 +1,43 @@
+............Task was destroyed but it is pending!
+task: <Task pending name='Task-715' coro=<Page._on_route() running at /Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/lib/python3.13/site-packages/playwright/_impl/_page.py:310> wait_for=<Future pending cb=[Task.task_wakeup()]> cb=[Connection.dispatch.<locals>._done_callback() at /Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/lib/python3.13/site-packages/playwright/_impl/_connection.py:542]>
+...................Exception in callback Connection.dispatch.<locals>._done_callback() at /Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/lib/python3.13/site-packages/playwright/_impl/_connection.py:542
+handle: <Handle Connection.dispatch.<locals>._done_callback() at /Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/lib/python3.13/site-packages/playwright/_impl/_connection.py:542>
+Traceback (most recent call last):
+  File "/opt/homebrew/Cellar/python@3.13/3.13.5/Frameworks/Python.framework/Versions/3.13/lib/python3.13/asyncio/events.py", line 89, in _run
+    self._context.run(self._callback, *self._args)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/lib/python3.13/site-packages/playwright/_impl/_connection.py", line 543, in _done_callback
+    exc = future.exception()
+  File "/Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/lib/python3.13/site-packages/playwright/_impl/_page.py", line 310, in _on_route
+    handled = await route_handler.handle(route)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/lib/python3.13/site-packages/playwright/_impl/_helper.py", line 442, in handle
+    return await self._handle_internal(route)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/lib/python3.13/site-packages/playwright/_impl/_helper.py", line 484, in _handle_internal
+    return await handled_future
+           ^^^^^^^^^^^^^^^^^^^^
+asyncio.exceptions.CancelledError
+Exception in callback Connection.dispatch.<locals>._done_callback() at /Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/lib/python3.13/site-packages/playwright/_impl/_connection.py:542
+handle: <Handle Connection.dispatch.<locals>._done_callback() at /Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/lib/python3.13/site-packages/playwright/_impl/_connection.py:542>
+Traceback (most recent call last):
+  File "/opt/homebrew/Cellar/python@3.13/3.13.5/Frameworks/Python.framework/Versions/3.13/lib/python3.13/asyncio/events.py", line 89, in _run
+    self._context.run(self._callback, *self._args)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/lib/python3.13/site-packages/playwright/_impl/_connection.py", line 543, in _done_callback
+    exc = future.exception()
+  File "/Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/lib/python3.13/site-packages/playwright/_impl/_page.py", line 310, in _on_route
+    handled = await route_handler.handle(route)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/lib/python3.13/site-packages/playwright/_impl/_helper.py", line 442, in handle
+    return await self._handle_internal(route)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/lib/python3.13/site-packages/playwright/_impl/_helper.py", line 484, in _handle_internal
+    return await handled_future
+           ^^^^^^^^^^^^^^^^^^^^
+asyncio.exceptions.CancelledError
+
+----------------------------------------------------------------------
+Ran 31 tests in 47.843s
+
+OK

@@ -1,0 +1,2 @@
+parity   plain  single plans [1395, 1313, 1344] ms with [0, 0, 0] upgrades, simple pairs [0, 0, 0] of 10; 50 in flight 43623 ms; scan 5 ms, exposures 37 ms  OVER 1 s
+parity   wren   single plans [786, 770, 765] ms with [0, 0, 0] upgrades, simple pairs [0, 0, 0] of 10; 50 in flight 19763 ms; scan 14 ms, exposures 4 ms  OVER 1 s

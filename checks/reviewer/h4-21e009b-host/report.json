@@ -1,0 +1,118 @@
+{
+  "revision": "21e009bd425bb0e28791c39dfddf0bc9dd984f18",
+  "track": "exposure",
+  "stages": {
+    "1": "pass",
+    "2": "pass",
+    "3": "pass",
+    "4": "pass"
+  },
+  "highest_contiguous": 4,
+  "started_at": "2026-12-20T17:27:25.241429+00:00",
+  "finished_at": "2026-12-20T17:28:04.355406+00:00",
+  "schema_version": 2,
+  "run_id": "9e45f760cc6047008bc1d85e1e0a9054",
+  "mode": "host",
+  "provenance": "working-tree",
+  "state": "completed",
+  "pytest_args": [],
+  "suite_digest": "6113353ee60b5ceb7cd0244feb0185075dd22fa4ade0fb7ea4744b6d61da4609",
+  "suite_digests": {
+    "1": "38b26d267706c7b1889f172aadc38a05bb38e07c8000fff6078d7f89a516b97d",
+    "2": "f629d38deacadf0cce45a8a13e87c2daa16c6a556ea8e4fd093bd282a4b7fe12",
+    "3": "4e89930f8cde55aba9084cb5d4ab94d932e482a0b1563f719785823f5674b516",
+    "4": "68cf706b5c1e4c674cebd9f2a9852fe449641fee67527d612d0bc8aad4003194"
+  },
+  "checks": {
+    "1": {
+      "collected": 8,
+      "passed": 8,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "xfailed": 0,
+      "leaks": 0,
+      "fabrications": 0,
+      "economy": null,
+      "files": {
+        "stage_1/test_sample.py": {
+          "passed": 8,
+          "total": 8
+        }
+      }
+    },
+    "2": {
+      "collected": 12,
+      "passed": 12,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "xfailed": 0,
+      "leaks": 0,
+      "fabrications": 0,
+      "economy": null,
+      "files": {
+        "stage_2/test_sample.py": {
+          "passed": 12,
+          "total": 12
+        }
+      }
+    },
+    "3": {
+      "collected": 6,
+      "passed": 6,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "xfailed": 0,
+      "leaks": 0,
+      "fabrications": 0,
+      "economy": null,
+      "files": {
+        "stage_3/test_sample.py": {
+          "passed": 6,
+          "total": 6
+        }
+      }
+    },
+    "4": {
+      "collected": 6,
+      "passed": 6,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "deselected": 0,
+      "xfailed": 0,
+      "leaks": 0,
+      "fabrications": 0,
+      "economy": null,
+      "files": {
+        "stage_4/test_sample.py": {
+          "passed": 6,
+          "total": 6
+        }
+      }
+    }
+  },
+  "implementation_stage": "4",
+  "overshoot": null,
+  "claimed_stage": "4",
+  "share": 1.0,
+  "upgrade_sources": {
+    "2": {
+      "folder": "/Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/band-work/checks/reviewer/stage4/../repo/stage-1",
+      "revision": "21e009bd425bb0e28791c39dfddf0bc9dd984f18"
+    },
+    "3": {
+      "folder": "/Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/band-work/checks/reviewer/stage4/../repo/stage-2",
+      "revision": "21e009bd425bb0e28791c39dfddf0bc9dd984f18"
+    },
+    "4": {
+      "folder": "/Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/band-work/checks/reviewer/stage4/../repo/stage-3",
+      "revision": "21e009bd425bb0e28791c39dfddf0bc9dd984f18"
+    }
+  }
+}

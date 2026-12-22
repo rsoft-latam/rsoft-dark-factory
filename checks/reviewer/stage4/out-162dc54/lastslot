@@ -1,0 +1,24 @@
+ok   full planner, 2 slots, plain case: 5 upgrades in 2 slots, at least 3 owed
+ok   full planner, 1 slots, plain case: 1 upgrades in 1 slots, at least 1 owed
+ok   full planner, 3 slots, plain case: 5 upgrades in 2 slots, at least 5 owed
+ok   full planner, 2 slots, worse advisory on the fix: 3 upgrades in 2 slots, at least 3 owed
+ok   full planner, 1 slots, worse advisory on the fix: 1 upgrades in 1 slots, at least 1 owed
+ok   full planner, 3 slots, worse advisory on the fix: 5 upgrades in 2 slots, at least 5 owed
+ok   starting planner, 2 slots, plain case: 5 upgrades in 2 slots, at least 3 owed
+ok   starting planner, 1 slots, plain case: 1 upgrades in 1 slots, at least 1 owed
+ok   starting planner, 3 slots, plain case: 5 upgrades in 2 slots, at least 5 owed
+ok   starting planner, 2 slots, worse advisory on the fix: 5 upgrades in 2 slots, at least 3 owed
+ok   starting planner, 1 slots, worse advisory on the fix: 1 upgrades in 1 slots, at least 1 owed
+ok   starting planner, 3 slots, worse advisory on the fix: 5 upgrades in 2 slots, at least 5 owed
+ok   full planner, 2 slots, plain case: 5 upgrades in 2 slots, at least 3 owed
+ok   full planner, 1 slots, plain case: 1 upgrades in 1 slots, at least 1 owed
+ok   full planner, 3 slots, plain case: 5 upgrades in 2 slots, at least 5 owed
+ok   full planner, 2 slots, worse advisory on the fix: 3 upgrades in 2 slots, at least 3 owed
+ok   full planner, 1 slots, worse advisory on the fix: 1 upgrades in 1 slots, at least 1 owed
+ok   full planner, 3 slots, worse advisory on the fix: 5 upgrades in 2 slots, at least 5 owed
+ok   starting planner, 2 slots, plain case: 5 upgrades in 2 slots, at least 3 owed
+ok   starting planner, 1 slots, plain case: 1 upgrades in 1 slots, at least 1 owed
+ok   starting planner, 3 slots, plain case: 5 upgrades in 2 slots, at least 5 owed
+ok   starting planner, 2 slots, worse advisory on the fix: 5 upgrades in 2 slots, at least 3 owed
+ok   starting planner, 1 slots, worse advisory on the fix: 1 upgrades in 1 slots, at least 1 owed
+ok   starting planner, 3 slots, worse advisory on the fix: 5 upgrades in 2 slots, at least 5 owed

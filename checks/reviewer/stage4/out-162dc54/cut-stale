@@ -1,0 +1,7 @@
+DIFFERS {'day': 257, 'slots': 3} 
+ kept  (201, {'plan': {'day': 257, 'slots': 3, 'upgrades': []}}) 
+ fresh (201, {'plan': {'day': 257, 'slots': 3, 'upgrades': [{'deployment_id': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', 'ecosystem': 'heron', 'package': 'b', 'version': '1!10.0.post2'}]}})
+DIFFERS {'day': 285, 'slots': 1} 
+ kept  (201, {'plan': {'day': 285, 'slots': 1, 'upgrades': []}}) 
+ fresh (201, {'plan': {'day': 285, 'slots': 1, 'upgrades': [{'deployment_id': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', 'ecosystem': 'heron', 'package': 'b', 'version': '1!10.0.post2'}]}})
+328 plans asked twice, 50 with upgrades, 17 differ

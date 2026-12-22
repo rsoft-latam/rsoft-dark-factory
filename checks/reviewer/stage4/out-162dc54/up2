@@ -1,0 +1,9 @@
+import of the stage-2 document: 0.06 s, 0.7 MB
+3131 old requests repeated, 0 answered differently []
+after the import: as_of 43 -> [422, 422, 422], as_of 44 -> [200, 200, 200]
+   scan dated 43: (409, 'stale_time'); known 43: 422, known 44: 200
+after a kill: as_of 43 -> [422, 422, 422], as_of 44 -> [200, 200, 200]
+   scan dated 43: (409, 'stale_time'); known 43: 422, known 44: 200
+after its own export and import: as_of 43 -> [422, 422, 422], as_of 44 -> [200, 200, 200]
+   scan dated 43: (409, 'stale_time'); known 43: 422, known 44: 200
+rest of the quarter: audit passed, 46 past days equal what was shown then except [], log [], slowest 53 ms

@@ -1,0 +1,41 @@
+ok   wide: opens on the present 
+ok   wide: 25 of 50 rows say what brings the package in 
+ok   wide: day 17 as the API tells it 
+ok   wide: a past day says so 
+ok   wide: nothing overflows 
+     says: The past: end of day 17 20 days before the present, day 37 |  | Day before | Day after | Back to the present
+ok   wide: still in sight after scrolling 
+ok   wide: filter stays on day 17 
+ok   wide: refresh keeps the filter 
+ok   wide: day before 
+ok   wide: day after twice 
+ok   wide: back to the present 
+ok   wide: day '9999' gives a message and keeps the present 
+ok   wide: day '-1' gives a message and keeps the present 
+ok   wide: day '' gives a message and keeps the present 
+     says: Enter a day from 0 to 37.
+ok   wide: day 0 
+ok   wide: a wrong token on a past day hides all 
+ok   wide: opening again shows the present 
+ok   wide: no script error 
+ok   narrow: opens on the present 
+ok   narrow: 25 of 50 rows say what brings the package in 
+ok   narrow: day 17 as the API tells it 
+ok   narrow: a past day says so 
+ok   narrow: nothing overflows 
+     says: The past: end of day 17 | 20 days before the present, day 37 |  | Day before | Day after | Back to the present
+ok   narrow: still in sight after scrolling 
+ok   narrow: filter stays on day 17 
+ok   narrow: refresh keeps the filter 
+ok   narrow: day before 
+ok   narrow: day after twice 
+ok   narrow: back to the present 
+ok   narrow: day '9999' gives a message and keeps the present 
+ok   narrow: day '-1' gives a message and keeps the present 
+ok   narrow: day '' gives a message and keeps the present 
+     says: Enter a day from 0 to 37.
+ok   narrow: day 0 
+ok   narrow: a wrong token on a past day hides all 
+ok   narrow: opening again shows the present 
+ok   narrow: no script error 
+ALL PASS []

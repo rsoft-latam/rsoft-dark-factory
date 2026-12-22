@@ -1,0 +1,7 @@
+seed 4100 ok 3000 requests
+seed 4101 ok 3000 requests
+seed 4102 ok 3000 requests
+seed 4103 ok 3000 requests
+seed 4104 ok 3000 requests
+seed 4105 ok 3000 requests
+answers by kind: {(200, ''): 6236, (201, ''): 3016, (401, 'unauthenticated'): 1305, (403, 'forbidden'): 1249, (404, 'not_found'): 1005, (409, 'already_exists'): 1149, (409, 'already_exploited'): 317, (409, 'already_planned'): 401, (409, 'already_released'): 199, (409, 'idempotency_key_reuse'): 106, (409, 'stale_time'): 729, (409, 'token_taken'): 58, (409, 'unknown_release'): 116, (422, 'validation_failed'): 2114}

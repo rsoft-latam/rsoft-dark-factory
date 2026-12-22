@@ -1,0 +1,7 @@
+ok   290 deployments blocked, 10 with an easy fix of severity 0, 1,000 slots: 10 upgrades, 10 owed by rule 4; 73 ms; log []
+ok   290 deployments blocked, 10 with a pair of severity 80, 1,000 slots: 20 upgrades, 20 owed by rule 4; 89 ms; log []
+ok   60 deployments blocked, 240 with a pair of severity 80, 1,000 slots: 480 upgrades, 480 owed by rule 4; 43 ms; log []
+ok   290 deployments blocked, 10 with an easy fix of severity 80, 1,000 slots: 10 upgrades, 10 owed by rule 4; 23 ms; log []
+ok   290 deployments blocked, 10 with a pair of severity 80, 1,000 slots: 20 upgrades, 20 owed by rule 4; 24 ms; log []
+quick: ok   60 deployments blocked, 240 with an easy fix of severity 80, 1,000 slots: 240 upgrades, 240 owed by rule 4; 18 ms; log []
+quick: ok   290 deployments blocked, 10 with a pair of severity 80, 1,000 slots: 20 upgrades, 20 owed by rule 4; 41 ms; log []

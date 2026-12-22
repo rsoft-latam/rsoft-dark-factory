@@ -1,0 +1,15 @@
+ok   first start exports an empty state 
+ok   no token works on a first start 
+ok   restart of an empty service: same export, same journal 
+ok   restart of a filled service: same export, same journal 
+ok   50 in flight answered in order of arrival, each with its own answer 
+ok   20 clients that stay are answered while 30 leave 
+ok   a retry after leaving: one effect, 201 
+ok   a half-sent request changed nothing and its key is free 
+ok   one key, two bodies, 50 in line: one answer repeated, the others reuse 
+ok   import among 49 others: 204 in 0.14 s, others at most 0.30 s, all the same state 
+ok   kill -9 during mixed writes: 1896 answered, all repeated the same 
+ok   import into a fresh container 
+ok   the fresh container repeats them too and shows the same state 
+FAIL log has no error ['connection lost: Error: aborted', '    at abortIncoming (node:_http_server:942:17)', '    at socketOnClose (node:_http_server:935:3)']
+FAILED ['log has no error']

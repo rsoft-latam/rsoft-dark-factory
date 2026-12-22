@@ -1,0 +1,3 @@
+seed 5001: starting 79011168 service 31724875 removed 59.8%; slowest request 63 ms; plan median 23 max 63 ms; log lines 0 []
+seed 5002: starting 77911212 service 32343037 removed 58.5%; slowest request 87 ms; plan median 24 max 61 ms; log lines 0 []
+mean share removed 59.2%, lowest 58.5%

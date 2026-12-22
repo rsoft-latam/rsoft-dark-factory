@@ -1,0 +1,4 @@
+chain    plain  single plans [961, 1247, 962] ms with [30, 870, 0] upgrades, simple pairs [0, 0, 0] of 10; 50 in flight 47980 ms; scan 35 ms, exposures 19 ms  OVER 1 s
+chain    wren   single plans [627, 786, 589] ms with [810, 1520, 0] upgrades, simple pairs [0, 10, 0] of 10; 50 in flight 279 ms; scan 1 ms, exposures 4 ms
+log: {'plan for day the search for rule was cut off for upgrades': 55, 'plan for day using the quick planner, because planning took ms while other requests were waiting': 97}
+broken: [('chain', 'plain', 36, '6 slots left, 0 of 10 simple pairs made'), ('chain', 'plain', 1000, '130 slots left, 0 of 10 simple pairs made'), ('chain', 'wren', 36, '6 slots left, 0 of 10 simple pairs made')]

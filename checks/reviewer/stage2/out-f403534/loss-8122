@@ -1,0 +1,3 @@
+seed 660103: starting 54119791 service 16156809 removed 70.1%; slowest request 98 ms; plan median 21 max 53 ms; log lines 0 []
+seed 660104: starting 88888133 service 28269135 removed 68.2%; slowest request 42 ms; plan median 20 max 38 ms; log lines 0 []
+mean share removed 69.2%, lowest 68.2%

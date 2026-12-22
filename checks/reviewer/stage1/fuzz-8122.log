@@ -1,0 +1,7 @@
+seed 1200 ok 3000 requests
+seed 1201 ok 3000 requests
+seed 1202 ok 3000 requests
+seed 1203 ok 3000 requests
+seed 1204 ok 3000 requests
+seed 1205 ok 3000 requests
+answers by kind: {(200, ''): 6297, (201, ''): 3046, (401, 'unauthenticated'): 1305, (403, 'forbidden'): 1145, (404, 'not_found'): 1073, (409, 'already_exists'): 1117, (409, 'already_exploited'): 309, (409, 'already_planned'): 393, (409, 'already_released'): 199, (409, 'idempotency_key_reuse'): 81, (409, 'stale_time'): 652, (409, 'token_taken'): 40, (409, 'unknown_release'): 101, (422, 'validation_failed'): 2242}

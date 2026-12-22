@@ -1,0 +1,33 @@
+$ /Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/bin/python -m pytest /Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/challenges/exposure/test/stage_4 --base-url http://127.0.0.1:60832 -p harness.plugin --rootdir /Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/challenges/exposure/test -q --control-dir /Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/band-work/checks/reviewer/h3-5554c77-host/control -x --previous-base-url http://127.0.0.1:60832 --implementation-stage 4 --harness-summary /Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/band-work/checks/reviewer/h3-5554c77-host/stage-4.counts.json
+
+F
+=============================================================================================== FAILURES ===============================================================================================
+__________________________________________________________________________ test_an_amendment_changes_what_an_advisory_covers ___________________________________________________________________________
+
+libz = namespace(body={'teams': [{'team_id': 't1', 'token': 'team-token-t1'}, {'team_id': 't2', 'token': 'team-token-t2'}], '...91e00>, ops=<harness.http.Api object at 0x10b1929e0>, team=<built-in method __getitem__ of dict object at 0x10a46e3c0>)
+post = <function post.<locals>._post at 0x10b1d4540>
+
+    def test_an_amendment_changes_what_an_advisory_covers(libz, post):
+        assert_status(post(libz.scanner, "/deployments/d1/scans", {
+            "day": 2, "packages": [{"package": "libz", "version": "1.1.0"}]}), 200)
+>       amended = assert_status(post(libz.feed, "/advisories/A1/amendments", {
+            "day": 3, "ranges": [{"introduced": None, "fixed": "1.2.0"}]}), 200).json()["advisory"]
+
+challenges/exposure/test/stage_4/test_sample.py:39: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+resp = <Response [404 Not Found]>, expected = 200
+
+    def assert_status(resp: httpx.Response, expected: int) -> httpx.Response:
+        """Assert the response status, reporting the request and body on failure."""
+>       assert resp.status_code == expected, \
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            f"expected {expected}, got {resp.status_code}. {_describe(resp)}"
+E       AssertionError: expected 200, got 404. POST /advisories/A1/amendments -> 404 '{"error":{"code":"not_found","message":"there is no such path"}}'
+
+harness/http.py:116: AssertionError
+======================================================================================= short test summary info ========================================================================================
+FAILED challenges/exposure/test/stage_4/test_sample.py::test_an_amendment_changes_what_an_advisory_covers - AssertionError: expected 200, got 404. POST /advisories/A1/amendments -> 404 '{"error":{"...
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed in 0.07s
+

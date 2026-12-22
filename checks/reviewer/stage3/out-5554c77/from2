@@ -1,0 +1,6 @@
+seed 7020 ok 2216 requests; days read again 213 exposures 89 with via 8 plans 77 upgrades 212
+seed 7021 ok 2182 requests; days read again 201 exposures 53 with via 3 plans 67 upgrades 182
+seed 7022 ok 2122 requests; days read again 186 exposures 121 with via 7 plans 71 upgrades 263
+seed 7023 ok 2191 requests; days read again 206 exposures 65 with via 10 plans 47 upgrades 179
+answers: {(200, ''): 1918, (201, ''): 1551, (401, 'unauthenticated'): 200, (403, 'forbidden'): 211, (404, 'not_found'): 260, (409, 'already_exists'): 298, (409, 'already_exploited'): 15, (409, 'already_planned'): 162, (409, 'already_released'): 257, (409, 'already_yanked'): 63, (409, 'idempotency_key_reuse'): 101, (409, 'stale_time'): 332, (409, 'token_taken'): 7, (409, 'unknown_release'): 122, (422, 'validation_failed'): 796}
+log: []

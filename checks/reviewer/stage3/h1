@@ -1,0 +1,6 @@
+random   plain  single plans [1679, 808, 343] ms with [0, 0, 0] upgrades; 50 in flight 20496 ms; scan 86 ms, exposures 155 ms  OVER 1 s
+random   wren   single plans [838, 354, 344] ms with [0, 0, 0] upgrades; 50 in flight 6299 ms; scan 47 ms, exposures 39 ms  OVER 1 s
+narrow   plain  single plans [1028, 422, 326] ms with [0, 0, 0] upgrades; 50 in flight 7470 ms; scan 79 ms, exposures 57 ms  OVER 1 s
+narrow   wren   single plans [798, 433, 253] ms with [0, 0, 0] upgrades; 50 in flight 6543 ms; scan 64 ms, exposures 21 ms  OVER 1 s
+chain    plain  single plans [718, 993, 609] ms with [30, 870, 0] upgrades; 50 in flight 54645 ms; scan 46 ms, exposures 19 ms  OVER 1 s
+chain    wren   single plans [1415, 1787, 989] ms with [810, 1590, 0] upgrades; 50 in flight 11376 ms; scan 56 ms, exposures 27 ms  OVER 1 s

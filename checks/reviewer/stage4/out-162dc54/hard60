@@ -1,0 +1,12 @@
+random   plain  single plans [117, 23, 18] ms with [20, 20, 0] upgrades, simple pairs [10, 10, 0] of 10; 50 in flight 108 ms; scan 1 ms, exposures 10 ms
+random   wren   single plans [100, 8, 6] ms with [20, 20, 0] upgrades, simple pairs [10, 10, 0] of 10; 50 in flight 89 ms; scan 1 ms, exposures 9 ms
+narrow   plain  single plans [78, 16, 12] ms with [20, 20, 0] upgrades, simple pairs [10, 10, 0] of 10; 50 in flight 118 ms; scan 5 ms, exposures 7 ms
+narrow   wren   single plans [46, 5, 7] ms with [20, 20, 0] upgrades, simple pairs [10, 10, 0] of 10; 50 in flight 69 ms; scan 3 ms, exposures 6 ms
+chain    plain  single plans [139, 35, 35] ms with [20, 980, 0] upgrades, simple pairs [10, 10, 0] of 10; 50 in flight 148 ms; scan 4 ms, exposures 5 ms
+chain    wren   single plans [103, 17, 31] ms with [1520, 1520, 0] upgrades, simple pairs [10, 10, 0] of 10; 50 in flight 154 ms; scan 4 ms, exposures 5 ms
+parity   plain  single plans [121, 51, 46] ms with [20, 20, 0] upgrades, simple pairs [10, 10, 0] of 10; 50 in flight 125 ms; scan 4 ms, exposures 5 ms
+parity   wren   single plans [103, 77, 60] ms with [20, 20, 0] upgrades, simple pairs [10, 10, 0] of 10; 50 in flight 162 ms; scan 1 ms, exposures 4 ms
+ceilings plain  single plans [132, 65, 35] ms with [36, 1000, 1] upgrades, simple pairs [0, 0, 0] of 10; 50 in flight 257 ms; scan 15 ms, exposures 9 ms
+ceilings wren   single plans [119, 114, 28] ms with [61, 1516, 1] upgrades, simple pairs [0, 10, 0] of 10; 50 in flight 207 ms; scan 1 ms, exposures 9 ms
+log: {'plan for day using the quick planner, because planning took ms while other requests were waiting': 407, 'plan for day the search for rule was cut off for deployments': 22}
+broken: []

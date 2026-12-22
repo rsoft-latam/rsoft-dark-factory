@@ -1,0 +1,2 @@
+ok   last line: starts True state as before True retry True key free 201 | log: ["the last request of the journal cannot be carried out and is dropped: TypeError: Cannot set properties of undefined (setting 'flag')"]
+ok   middle line: does not start: True | log: ["TypeError: Cannot set properties of undefined (setting 'flag')"]

@@ -1,0 +1,3 @@
+seed 5007: starting 67927183 service 33004007 removed 51.4%; slowest request 62 ms; plan median 31 max 61 ms
+seed 5008: starting 63348671 service 26540889 removed 58.1%; slowest request 55 ms; plan median 27 max 55 ms
+mean share removed 54.8%, lowest 51.4%

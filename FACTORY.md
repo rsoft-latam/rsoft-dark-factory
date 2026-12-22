@@ -245,6 +245,15 @@ All of this is in `room.json`; times are UTC on 20 December 2026.
   woke in an older room as well. In the submitted run it was the builder, in a rehearsal
   room, twice. The operator detached that session with the Band CLI; the builder wrote
   nothing there. Now part of the setup notes in section 2.
+- **Old session logs were still on the machine.** Before the submitted run the operator
+  emptied the workspace and checked that the seats' memory folder was empty, but the
+  Claude Code session logs of the rehearsals and of the first full run were left on disk.
+  The organizers have since said such logs count as carried-over memory. `room.json`
+  shows what the seats did with them: no tool call of the run opens a session log of an
+  earlier run, the archive of earlier runs, or the folder the mandates are kept in. The
+  only files under the Claude Code folder that seats read are saved outputs of their own
+  five sessions. The memory folder was empty when the designer listed it at 17:30; it
+  then saved one note of its own. A cleaner setup deletes old session logs first.
 - **A dispatch that did not send.** The first attempt to post the dispatch failed with
   "Room membership is changing". The operator checked that the room held no message and
   sent it again. The room has one human message.
@@ -337,8 +346,9 @@ dispatch.
 The lead and the reviewer have no commits by design: neither may edit product code. Of
 the designer's commits about a third are the interface and its browser tests; the rest
 are the contract suite and the run guide. The reviewer's own model of the specification
-and its checks were written in a checks folder outside this repository and are not part
-of the submission; the room shows how to reproduce each finding.
+and its checks were written in a scratch folder outside the result repository. The
+operator copied its scripts, logs and results into `checks/` after the run, unedited;
+`checks/README.md` says what was left out.
 
 Size of what was built, lines in tracked files without lock files: 5,595 in `stage-1/`,
 9,342 in `stage-2/`, 13,153 in `stage-3/`, 18,540 in `stage-4/`, tests included. Each
@@ -358,8 +368,8 @@ separate folders for domain rules, storage, HTTP, the decision module and the in
   hard to verify. The mandates ask for margin; they cannot add processors.
 - The five mandates as submitted were written after the first full run. The submitted run
   was their first run, and the first run of the designer seat; no rehearsal came between.
-- The reviewer's own checks stayed outside the repository, so a reader cannot rerun them
-  from this submission alone.
+- The reviewer's checks are in `checks/` as evidence, not as a suite that runs as is: they
+  expect the paths of the machine they ran on.
 
 ### Known gaps in what the submitted run built
 

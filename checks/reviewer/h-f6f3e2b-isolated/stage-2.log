@@ -1,0 +1,39 @@
+$ docker run --rm --name df-runner-63a6e779a5a0 --network df-run-70db474f9a0b47c3926d1f7421b1e857 -v /Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026:/work:ro -v /Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/band-work/checks/reviewer/h-f6f3e2b-isolated:/out -e PYTHONDONTWRITEBYTECODE=1 -e PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 -e COLUMNS=200 -w /work df-harness-runner python -m pytest challenges/exposure/test/stage_2 --base-url http://df-svc-2143d09e93d2:8080 -p harness.plugin --rootdir challenges/exposure/test -q --control-dir /out/control -x --previous-base-url http://df-svc-2143d09e93d2:8080 --implementation-stage 2 --harness-summary /out/stage-2.counts.json
+
+F
+=============================================================================================== FAILURES ===============================================================================================
+_____________________________________________________________________________ test_a_package_is_its_ecosystem_and_its_name _____________________________________________________________________________
+
+fleet = namespace(body={'teams': [{'team_id': 't1', 'token': 'team-token-t1'}, {'team_id': 't2', 'token': 'team-token-t2'}], '..., ops=<harness.http.Api object at 0xffff985fbf20>, team=<built-in method __getitem__ of dict object at 0xffff985d3a80>)
+post = <function post.<locals>._post at 0xffff984f8680>
+
+    def test_a_package_is_its_ecosystem_and_its_name(fleet, post):
+>       release(fleet, post, "wren", "libz", "1.0.0", "1.1.0")
+
+challenges/exposure/test/stage_2/test_sample.py:28: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+challenges/exposure/test/stage_2/test_sample.py:17: in release
+    assert_status(post(fleet.feed, "/releases", {
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+resp = <Response [422 Unprocessable Entity]>, expected = 201
+
+    def assert_status(resp: httpx.Response, expected: int) -> httpx.Response:
+        """Assert the response status, reporting the request and body on failure."""
+>       assert resp.status_code == expected, \
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            f"expected {expected}, got {resp.status_code}. {_describe(resp)}"
+E       AssertionError: expected 201, got 422. POST /releases -> 422 '{"error":{"code":"validation_failed","message":"\\"ecosystem\\" is not a field here"}}'
+
+harness/http.py:116: AssertionError
+=========================================================================================== warnings summary ===========================================================================================
+../usr/local/lib/python3.12/site-packages/_pytest/cacheprovider.py:469
+  /usr/local/lib/python3.12/site-packages/_pytest/cacheprovider.py:469: PytestCacheWarning: cache could not write path /work/challenges/exposure/test/.pytest_cache/v/cache/nodeids: [Errno 30] Read-only file system: '/work/challenges/exposure/test/.pytest_cache/v/cache/nodeids'
+    config.cache.set("cache/nodeids", sorted(self.cached_nodeids))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================================================================================= short test summary info ========================================================================================
+FAILED challenges/exposure/test/stage_2/test_sample.py::test_a_package_is_its_ecosystem_and_its_name - AssertionError: expected 201, got 422. POST /releases -> 422 '{"error":{"code":"validation_fai...
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 1 warning in 0.08s
+

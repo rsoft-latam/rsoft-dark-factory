@@ -1,0 +1,3 @@
+seed 5003: starting 50050173 service 18968030 removed 62.1%; slowest request 108 ms; plan median 32 max 108 ms
+seed 5004: starting 91874092 service 36152732 removed 60.6%; slowest request 59 ms; plan median 27 max 59 ms
+mean share removed 61.4%, lowest 60.6%

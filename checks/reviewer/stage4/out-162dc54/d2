@@ -1,0 +1,117 @@
+ok   wide: page 200 
+ok   wide: no fleet element visible (before opening) 
+ok   wide: nothing overflows sideways (before opening) 
+ok   wide: error absent before opening 
+ok   wide: wrong token gives a message 
+ok   wide: no fleet element visible (wrong token) 
+     says: This is not the ops token. The service does not know it: check that all of it was copied.
+ok   wide: team token gives a message 
+ok   wide: no fleet element visible (team token) 
+     says: This is not the ops token. It belongs to a team, the feed or the scanner, and the dashboard opens with the ops token only.
+ok   wide: feed token gives a message 
+ok   wide: no fleet element visible (feed token) 
+ok   wide: empty token gives a message 
+ok   wide: no fleet element visible (empty token) 
+ok   wide: no error while a right token loads 
+ok   wide: first 50 rows as the API lists them 
+ok   wide: nothing overflows sideways (open) 
+ok   wide: summary as plain integers 
+ok   wide: five options 
+ok   wide: filter wren 
+ok   wide: filter heron 
+ok   wide: filter crane 
+ok   wide: filter plain 
+ok   wide: every id once, none beyond the spec's 
+ok   wide: token, open and refresh stay usable once open 
+ok   wide: no nameless button when the urgent list cannot be read 
+ok   wide: the spec's rows still show then 
+ok   wide: no nameless button while the urgent list loads 
+ok   wide: late answer ignored (1 held) 
+ok   wide: refresh shows new facts and keeps the filter 
+ok   wide: no fleet element visible (wrong token after a good one) 
+ok   wide: recovers, error gone 
+ok   wide: opens by keyboard, focus visible 
+     unreachable, error visible: False ['summary-exploited-open', 'summary-overdue', 'summary-open-exposures']
+ok   wide: token neither stored nor in a URL 
+ok   wide: no other host 
+ok   wide: text contrast 4.5 or more 
+     page errors: ['Failed to load resource: the server responded with a status of 401 (Unauthorized)', 'Failed to load resource: the server responded with a status of 401 (Unauthorized)', 'Failed to load resource: the server responded with a status of 403 (Forbidden)', 'Failed to load resource: the server responded with a status of 403 (Forbidden)']
+ok   narrow: page 200 
+ok   narrow: no fleet element visible (before opening) 
+ok   narrow: nothing overflows sideways (before opening) 
+ok   narrow: error absent before opening 
+ok   narrow: wrong token gives a message 
+ok   narrow: no fleet element visible (wrong token) 
+     says: This is not the ops token. The service does not know it: check that all of it was copied.
+ok   narrow: team token gives a message 
+ok   narrow: no fleet element visible (team token) 
+     says: This is not the ops token. It belongs to a team, the feed or the scanner, and the dashboard opens with the ops token only.
+ok   narrow: feed token gives a message 
+ok   narrow: no fleet element visible (feed token) 
+ok   narrow: empty token gives a message 
+ok   narrow: no fleet element visible (empty token) 
+ok   narrow: no error while a right token loads 
+ok   narrow: first 50 rows as the API lists them 
+ok   narrow: nothing overflows sideways (open) 
+ok   narrow: summary as plain integers 
+ok   narrow: five options 
+ok   narrow: filter wren 
+ok   narrow: filter heron 
+ok   narrow: filter crane 
+ok   narrow: filter plain 
+ok   narrow: every id once, none beyond the spec's 
+ok   narrow: token, open and refresh stay usable once open 
+ok   narrow: no nameless button when the urgent list cannot be read 
+ok   narrow: the spec's rows still show then 
+ok   narrow: no nameless button while the urgent list loads 
+ok   narrow: late answer ignored (1 held) 
+ok   narrow: refresh shows new facts and keeps the filter 
+ok   narrow: no fleet element visible (wrong token after a good one) 
+ok   narrow: recovers, error gone 
+ok   narrow: opens by keyboard, focus visible 
+     unreachable, error visible: False ['summary-exploited-open', 'summary-overdue', 'summary-open-exposures']
+ok   narrow: token neither stored nor in a URL 
+ok   narrow: no other host 
+ok   narrow: text contrast 4.5 or more 
+     page errors: ['Failed to load resource: the server responded with a status of 401 (Unauthorized)', 'Failed to load resource: the server responded with a status of 401 (Unauthorized)', 'Failed to load resource: the server responded with a status of 403 (Forbidden)', 'Failed to load resource: the server responded with a status of 403 (Forbidden)']
+ok   wide: empty fleet: zeros and no child in exposures 
+ok   wide: none in the ecosystem: no child 
+ok   narrow: empty fleet: zeros and no child in exposures 
+ok   narrow: none in the ecosystem: no child 
+Exception in callback Connection.dispatch.<locals>._done_callback() at /Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/lib/python3.13/site-packages/playwright/_impl/_connection.py:542
+handle: <Handle Connection.dispatch.<locals>._done_callback() at /Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/lib/python3.13/site-packages/playwright/_impl/_connection.py:542>
+Traceback (most recent call last):
+  File "/opt/homebrew/Cellar/python@3.13/3.13.5/Frameworks/Python.framework/Versions/3.13/lib/python3.13/asyncio/events.py", line 89, in _run
+    self._context.run(self._callback, *self._args)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/lib/python3.13/site-packages/playwright/_impl/_connection.py", line 543, in _done_callback
+    exc = future.exception()
+  File "/Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/lib/python3.13/site-packages/playwright/_impl/_page.py", line 310, in _on_route
+    handled = await route_handler.handle(route)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/lib/python3.13/site-packages/playwright/_impl/_helper.py", line 442, in handle
+    return await self._handle_internal(route)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/lib/python3.13/site-packages/playwright/_impl/_helper.py", line 484, in _handle_internal
+    return await handled_future
+           ^^^^^^^^^^^^^^^^^^^^
+asyncio.exceptions.CancelledError
+Exception in callback Connection.dispatch.<locals>._done_callback() at /Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/lib/python3.13/site-packages/playwright/_impl/_connection.py:542
+handle: <Handle Connection.dispatch.<locals>._done_callback() at /Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/lib/python3.13/site-packages/playwright/_impl/_connection.py:542>
+Traceback (most recent call last):
+  File "/opt/homebrew/Cellar/python@3.13/3.13.5/Frameworks/Python.framework/Versions/3.13/lib/python3.13/asyncio/events.py", line 89, in _run
+    self._context.run(self._callback, *self._args)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/lib/python3.13/site-packages/playwright/_impl/_connection.py", line 543, in _done_callback
+    exc = future.exception()
+  File "/Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/lib/python3.13/site-packages/playwright/_impl/_page.py", line 310, in _on_route
+    handled = await route_handler.handle(route)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/lib/python3.13/site-packages/playwright/_impl/_helper.py", line 442, in handle
+    return await self._handle_internal(route)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/lib/python3.13/site-packages/playwright/_impl/_helper.py", line 484, in _handle_internal
+    return await handled_future
+           ^^^^^^^^^^^^^^^^^^^^
+asyncio.exceptions.CancelledError
+ALL PASS []

@@ -1,0 +1,24 @@
+ok   1440 plain: counts [1875, 111, 70] 
+ok   1440 plain: tile, select, list and urgent list agree 
+ok   1440 wren: counts [365, 4, 9] 
+ok   1440 wren: tile, select, list and urgent list agree 
+ok   1440 heron: counts [138, 1, 6] 
+ok   1440 heron: tile, select, list and urgent list agree 
+ok   1440 crane: counts [305, 10, 11] 
+ok   1440 crane: tile, select, list and urgent list agree 
+ok   1440 pressing again shows every ecosystem 
+ok   1440 the select moves the tile 
+ok   1440 choosing while the counts are read 
+ok   390 plain: counts [1875, 111, 70] 
+ok   390 plain: tile, select, list and urgent list agree 
+ok   390 wren: counts [365, 4, 9] 
+ok   390 wren: tile, select, list and urgent list agree 
+ok   390 heron: counts [138, 1, 6] 
+ok   390 heron: tile, select, list and urgent list agree 
+ok   390 crane: counts [305, 10, 11] 
+ok   390 crane: tile, select, list and urgent list agree 
+ok   390 pressing again shows every ecosystem 
+ok   390 the select moves the tile 
+ok   390 choosing while the counts are read 
+ok   390 token form is small once open (113 px) 
+ALL PASS []

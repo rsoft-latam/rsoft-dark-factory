@@ -1,0 +1,13 @@
+interrupted 990301: starting 335471671 service 64515172 removed 80.8%; slowest request 194 ms; plan median 39 max 82 ms; log lines 0 []
+interrupted 990302: starting 340458975 service 76270300 removed 77.6%; slowest request 107 ms; plan median 48 max 107 ms; log lines 0 []
+mean share removed 79.2%, lowest 77.6%
+shared 990301: starting 317092364 service 51164179 removed 83.9%; slowest request 150 ms; plan median 40 max 100 ms; log lines 0 []
+shared 990302: starting 313007835 service 64395680 removed 79.4%; slowest request 317 ms; plan median 50 max 128 ms; log lines 0 []
+mean share removed 81.6%, lowest 79.4%
+staggered 990301: starting 319248693 service 53536826 removed 83.2%; slowest request 156 ms; plan median 39 max 95 ms; log lines 0 []
+staggered 990302: starting 311587594 service 65106279 removed 79.1%; slowest request 369 ms; plan median 52 max 117 ms; log lines 0 []
+mean share removed 81.2%, lowest 79.1%
+standard 990301: starting 201353696 service 51880017 removed 74.2%; slowest request 103 ms; plan median 42 max 103 ms; log lines 0 []
+standard 990302: starting 228689736 service 62116330 removed 72.8%; slowest request 127 ms; plan median 57 max 127 ms; log lines 0 []
+mean share removed 73.5%, lowest 72.8%
+./verify4.sh 162dc54b25245f35d9e91be173572f38c28f2d49 quarters "990301 990302  275.17s user 23.65s system 96% cpu 5:11.22 total

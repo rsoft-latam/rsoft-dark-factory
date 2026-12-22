@@ -1,0 +1,5 @@
+seed 7300 ok 1604 requests; past reads 804 day 1000591 exposures 20 accepted 1 {'scans': 229, 'amendments': 26, 'withdrawal': 12, 'exploited': 12, 'acceptances': 22} plans 5 upgrades 8
+seed 7301 ok 1606 requests; past reads 806 day 480 exposures 16 accepted 0 {'scans': 245, 'amendments': 33, 'withdrawal': 8, 'exploited': 11, 'acceptances': 28} plans 15 upgrades 28
+seed 7302 ok 1604 requests; past reads 804 day 621 exposures 19 accepted 1 {'scans': 244, 'amendments': 35, 'withdrawal': 8, 'exploited': 11, 'acceptances': 37} plans 14 upgrades 20
+answers: {(200, ''): 1016, (201, ''): 553, (401, 'unauthenticated'): 27, (403, 'forbidden'): 59, (404, 'not_found'): 125, (409, 'already_exists'): 30, (409, 'already_exploited'): 22, (409, 'already_planned'): 26, (409, 'already_released'): 22, (409, 'already_yanked'): 14, (409, 'before_publication'): 2, (409, 'idempotency_key_reuse'): 47, (409, 'not_exposed'): 21, (409, 'stale_time'): 102, (409, 'unknown_release'): 33, (409, 'withdrawn'): 21, (422, 'validation_failed'): 280}
+log: []

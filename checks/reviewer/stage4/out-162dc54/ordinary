@@ -1,0 +1,10 @@
+== src 31 14 away
+4 fleets, 56 plans, 27 with slots left over (rule 4 counts), 7786 requests all as the model says, slowest 56 ms; wrong 0; log: cut off 0, quick 0, starting 0
+== quick 32 12 away
+4 fleets, 56 plans, 30 with slots left over (rule 4 counts), 7810 requests all as the model says, slowest 25 ms; wrong 0; log: cut off 0, quick 0, starting 0
+== quick 33 18
+42 fleets, 588 plans, 426 with slots left over (rule 4 counts), 13731 requests all as the model says, slowest 22 ms; wrong 0; log: cut off 0, quick 0, starting 0
+== src 34 10
+16 fleets, 224 plans, 163 with slots left over (rule 4 counts), 5267 requests all as the model says, slowest 38 ms; wrong 0; log: cut off 0, quick 0, starting 0
+== cut 35 12
+23 fleets, 322 plans, 233 with slots left over (rule 4 counts), 7166 requests all as the model says, slowest 35 ms; wrong 0; log: cut off 0, quick 214, starting 0

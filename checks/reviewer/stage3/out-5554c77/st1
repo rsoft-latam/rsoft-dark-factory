@@ -1,0 +1,7 @@
+DIFFERS {'day': 1543, 'slots': 1} 
+ kept  (201, {'plan': {'day': 1543, 'slots': 1, 'upgrades': [{'deployment_id': 'a:b', 'ecosystem': 'crane', 'package': 'constructor', 'version': '1:1+0a+-0~'}]}}) 
+ fresh (201, {'plan': {'day': 1543, 'slots': 1, 'upgrades': [{'deployment_id': 'a:b', 'ecosystem': 'wren', 'package': 'c9', 'version': '1.1.1+1.y'}]}})
+DIFFERS {'day': 2940, 'slots': 1000} 
+ kept  (201, {'plan': {'day': 2940, 'slots': 1000, 'upgrades': [{'deployment_id': '.', 'ecosystem': 'heron', 'package': 'a-b', 'version': '0.10.10.1.1'}, {'deployment_id': 'toString', 'ecosystem': 'crane', 'package': 'b', 'version': '1:0z+0-0'}, {'deployment_id': '.', 'ecosystem': 'wren', 'package': 'b', 'version': '1.0.0-z.A'}, {'deployment_id': '..', 'ecosystem': 'wren', 'package': 'b', 'version': '1.0.0-z.A'}, {'deployment_id': 'toString', 'ecosystem': 'wren', 'package': 'b', 'version': '1.0.0-z.A'} 
+ fresh (201, {'plan': {'day': 2940, 'slots': 1000, 'upgrades': [{'deployment_id': '.', 'ecosystem': 'heron', 'package': 'a-b', 'version': '0.10.10.1.1'}, {'deployment_id': 'toString', 'ecosystem': 'crane', 'package': 'b', 'version': '1:0z+0-0'}, {'deployment_id': '.', 'ecosystem': 'wren', 'package': 'b', 'version': '1.0.0-z.A'}, {'deployment_id': 'toString', 'ecosystem': 'wren', 'package': 'b', 'version': '1.0.0-z.A'}, {'deployment_id': '..', 'ecosystem': 'wren', 'package': 'b', 'version': '1.0.0-z.A'}
+524 plans asked twice, 139 with upgrades, 3 differ

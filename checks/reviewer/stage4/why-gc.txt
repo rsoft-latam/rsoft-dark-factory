@@ -1,0 +1,20 @@
+filled in 1 s; open 180000
+1797790212   import0: worst   502 ms, first answer  221, longest silence  221 at    0; throttled 0x 0 ms, cpu 915 ms, waited for a cpu 0 ms, major faults 0, vm swap-ins 0, memory stall 0 ms
+1797790214    alone0: worst   802 ms, first answer  555, longest silence  555 at    0; throttled 1x 7 ms, cpu 1119 ms, waited for a cpu 1 ms, major faults 0, vm swap-ins 0, memory stall 0 ms
+1797790215   import1: worst   355 ms, first answer  125, longest silence  125 at    0; throttled 0x 0 ms, cpu 600 ms, waited for a cpu 0 ms, major faults 0, vm swap-ins 0, memory stall 0 ms
+1797790218    alone1: worst   663 ms, first answer  521, longest silence  521 at    0; throttled 0x 0 ms, cpu 871 ms, waited for a cpu 0 ms, major faults 0, vm swap-ins 0, memory stall 0 ms
+1797790219   import2: worst   387 ms, first answer  142, longest silence  142 at    0; throttled 0x 0 ms, cpu 716 ms, waited for a cpu 0 ms, major faults 0, vm swap-ins 0, memory stall 0 ms
+1797790221    alone2: worst   798 ms, first answer  624, longest silence  624 at    0; throttled 0x 0 ms, cpu 1082 ms, waited for a cpu 0 ms, major faults 0, vm swap-ins 0, memory stall 0 ms
+1797790222   import3: worst   336 ms, first answer  125, longest silence  125 at    0; throttled 0x 0 ms, cpu 613 ms, waited for a cpu 0 ms, major faults 0, vm swap-ins 0, memory stall 0 ms
+1797790225    alone3: worst   583 ms, first answer  435, longest silence  435 at    0; throttled 0x 0 ms, cpu 820 ms, waited for a cpu 0 ms, major faults 0, vm swap-ins 0, memory stall 0 ms
+1797790225   import4: worst   394 ms, first answer  159, longest silence  159 at    0; throttled 0x 0 ms, cpu 768 ms, waited for a cpu 0 ms, major faults 0, vm swap-ins 0, memory stall 0 ms
+1797790228    alone4: worst   973 ms, first answer  665, longest silence  665 at    0; throttled 1x 6 ms, cpu 1232 ms, waited for a cpu 6 ms, major faults 0, vm swap-ins 0, memory stall 0 ms
+1797790229   import5: worst   473 ms, first answer  133, longest silence  133 at    0; throttled 0x 0 ms, cpu 744 ms, waited for a cpu 0 ms, major faults 0, vm swap-ins 0, memory stall 0 ms
+1797790232    alone5: worst   774 ms, first answer  599, longest silence  599 at    0; throttled 0x 0 ms, cpu 1183 ms, waited for a cpu 1 ms, major faults 0, vm swap-ins 0, memory stall 0 ms
+1797790233   import6: worst   391 ms, first answer  148, longest silence  148 at    0; throttled 0x 0 ms, cpu 678 ms, waited for a cpu 0 ms, major faults 0, vm swap-ins 0, memory stall 0 ms
+1797790235    alone6: worst   689 ms, first answer  492, longest silence  492 at    0; throttled 0x 0 ms, cpu 887 ms, waited for a cpu 0 ms, major faults 0, vm swap-ins 0, memory stall 0 ms
+1797790236   import7: worst   594 ms, first answer  148, longest silence  148 at    0; throttled 1x 0 ms, cpu 911 ms, waited for a cpu 0 ms, major faults 0, vm swap-ins 0, memory stall 0 ms
+1797790239    alone7: worst   955 ms, first answer  579, longest silence  579 at    0; throttled 1x 22 ms, cpu 1316 ms, waited for a cpu 7 ms, major faults 0, vm swap-ins 0, memory stall 0 ms
+import median 393 worst 594 over 1 s 0 of 8
+alone median 786 worst 973 over 1 s 0 of 8
+load 6.861328125 log 906 ['plan for day 54: using the quick planner, because the full one had no answer after 541 ms', 'plan for day 54: using the quick planner, because the full one had no answer after 510 ms', 'plan for day 54: using the quick planner, because the full one had no answer after 607 ms', 'plan for day 54: using the quick planner, because the full one had no answer after 427 ms', 'plan for day 54: using the quick planner, because the full one had no answer after 644 ms']

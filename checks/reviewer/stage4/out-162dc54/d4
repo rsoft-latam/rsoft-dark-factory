@@ -1,0 +1,27 @@
+ok   wide: the present 
+ok   wide: accepted row says until when, state stays a spec word 
+ok   wide: ids once 
+ok   wide: day 39 as known now 
+     says: The past: end of day 39 3 days before the present, day 42. As we know it now, with what was reported later. | Back to the present
+ok   wide: day 39 as it was known 
+     says: The past: end of day 39 3 days before the present, day 42. As it was known that day, without what was reported later. | Back to the present
+ok   wide: no sideways overflow 
+ok   wide: jump to day 35 
+ok   wide: back to what is known now 
+ok   wide: filter there 
+ok   wide: back to the present 
+ok   wide: no script error 
+ok   narrow: the present 
+ok   narrow: accepted row says until when, state stays a spec word 
+ok   narrow: ids once 
+ok   narrow: day 39 as known now 
+     says: The past: end of day 39 | 3 days before the present, day 42. As we know it now, with what was reported later. | Back to the present
+ok   narrow: day 39 as it was known 
+     says: The past: end of day 39 | 3 days before the present, day 42. As it was known that day, without what was reported later. | Back to the present
+ok   narrow: no sideways overflow 
+ok   narrow: jump to day 35 
+ok   narrow: back to what is known now 
+ok   narrow: filter there 
+ok   narrow: back to the present 
+ok   narrow: no script error 
+ALL PASS []

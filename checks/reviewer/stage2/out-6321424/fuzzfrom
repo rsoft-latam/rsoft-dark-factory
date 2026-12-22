@@ -1,0 +1,6 @@
+seed 2020 ok 1896 requests; exposures 84 freezes 30 yanked 43
+seed 2021 ok 1899 requests; exposures 98 freezes 36 yanked 38
+seed 2022 ok 1902 requests; exposures 159 freezes 25 yanked 49
+seed 2023 ok 1891 requests; exposures 79 freezes 41 yanked 46
+answers: {(200, ''): 2411, (201, ''): 1856, (401, 'unauthenticated'): 325, (403, 'forbidden'): 336, (404, 'not_found'): 354, (409, 'already_exists'): 362, (409, 'already_exploited'): 51, (409, 'already_planned'): 196, (409, 'already_released'): 154, (409, 'already_yanked'): 37, (409, 'idempotency_key_reuse'): 111, (409, 'stale_time'): 361, (409, 'token_taken'): 23, (409, 'unknown_release'): 128, (422, 'validation_failed'): 883}
+log: []

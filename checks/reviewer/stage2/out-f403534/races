@@ -1,0 +1,38 @@
+ok   same key release x50 #0 
+ok   same key release x50 #1 
+ok   same key release x50 #2 
+ok   same key release x50 #3 
+ok   same key release x50 #4 
+ok   50 keys one release 
+ok   50 replays equal the first answers 
+ok   50 keys one advisory 
+ok   50 scans 
+ok   50 exposures 
+ok   50 keys one flag 
+ok   50 keys one plan 
+ok   same key plan x50 
+ok   same key different bodies 
+ok   50 tokens all given 
+ok   only one of 50 tokens lives 
+ok   50 ask for one token 
+ok   racing days: accepted or stale 
+ok   kill -9 round 0: 486 answered, boot 1.76s 
+ok   kill -9 round 1: 698 answered, boot 1.74s 
+ok   kill -9 round 2: 1020 answered, boot 1.84s 
+ok   kill -9 round 3: 1193 answered, boot 1.77s 
+ok   export 200 
+ok   import 204 
+ok   imported: reads equal 
+ok   imported: plan replay 
+ok   imported: refusal replay under the new token 
+ok   imported: old token unknown and taken 
+ok   imported then killed: reads equal 
+ok   imported then killed: plan replay 
+ok   imported then killed: refusal replay under the new token 
+ok   imported then killed: old token unknown and taken 
+ok   10 foreign or edited documents refused 
+ok   refused imports changed nothing 
+ok   reset after import empties 
+ok   restart after reset keeps it empty 
+ok   burst answers under 1 s 
+ALL PASS []

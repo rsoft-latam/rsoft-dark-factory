@@ -1,0 +1,8 @@
+filled in 0 s; open 180000
+boot 0.46 s, first export 200 5.2 MB 61 ms, second 3 ms
+boot 0.55 s, first export 200 5.2 MB 62 ms, second 2 ms
+boot 0.50 s, first export 200 5.2 MB 61 ms, second 3 ms
+50 plans for 50 days, 36 slots, rules kept: slowest 23385 ms, {(201, None): 50}
+50 plans for 50 days, 1000 slots, rules kept: slowest 22054 ms, {(201, None): 50}
+one plan at a time: median 327 max 392 ms
+log lines 0 []

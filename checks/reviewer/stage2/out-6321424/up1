@@ -1,0 +1,4 @@
+import of the stage-1 document: 204 in 0.04 s, 0.5 MB
+2395 stage-1 requests repeated, 0 answered differently []
+rest of the quarter: audit passed, loss 25707397, log [], slowest 25 ms
+the same quarter on stage 1 alone: 25650945

@@ -1,0 +1,499 @@
+[1:0xffff8eab0000]      226 ms: Scavenge 9.1 (10.2) -> 8.7 (11.2) MB, pooled: 0 MB, 3.41 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[1:0xffff8eab0000]      251 ms: Scavenge 9.6 (11.7) -> 9.4 (14.4) MB, pooled: 0 MB, 2.69 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[1:0xffff8eab0000]      327 ms: Scavenge 12.4 (15.4) -> 11.3 (15.9) MB, pooled: 0 MB, 2.69 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[1:0xffff8eab0000]      407 ms: Scavenge 12.8 (15.9) -> 11.8 (16.4) MB, pooled: 0 MB, 1.23 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[1:0xffff8eab0000]      430 ms: Scavenge 13.8 (16.9) -> 12.5 (21.4) MB, pooled: 0 MB, 2.10 / 0.01 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[1:0xffff8eab0000]      485 ms: Scavenge 16.2 (21.4) -> 13.0 (22.4) MB, pooled: 0 MB, 1.11 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[1:0xffff8eab0000]      522 ms: Scavenge 16.7 (22.4) -> 13.6 (22.7) MB, pooled: 0 MB, 0.54 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[1:0xffff8eab0000]      528 ms: Scavenge 17.1 (22.7) -> 14.0 (22.9) MB, pooled: 0 MB, 0.61 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[1:0xffff8eab0000]      534 ms: Scavenge 17.5 (22.9) -> 14.5 (22.9) MB, pooled: 0 MB, 0.77 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[1:0xffff8eab0000]      539 ms: Scavenge 18.0 (22.9) -> 15.0 (31.4) MB, pooled: 0 MB, 0.99 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[1:0xffff8eab0000]      569 ms: Scavenge 22.7 (31.6) -> 16.6 (32.4) MB, pooled: 0 MB, 1.52 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[1:0xffff8eab0000]      607 ms: Mark-Compact 22.7 (32.4) -> 17.1 (34.4) MB, pooled: 0 MB, 4.58 / 0.00 ms  (+ 0.1 ms in 4 steps since start of marking, biggest step 0.1 ms, walltime since start of marking 17 ms) (average mu = 0.992, current mu = 0.992) finalize incremental marking via stack guard; GC in old space requested
+[1:0xffff8eab0000]      632 ms: Scavenge 25.6 (34.8) -> 17.9 (34.8) MB, pooled: 0 MB, 0.32 / 0.00 ms  (average mu = 0.992, current mu = 0.992) allocation failure; 
+[1:0xffff8eab0000]      661 ms: Scavenge 25.8 (35.3) -> 19.3 (35.8) MB, pooled: 0 MB, 0.72 / 0.00 ms  (average mu = 0.992, current mu = 0.992) allocation failure; 
+[1:0xffff8eab0000]      671 ms: Scavenge 26.1 (35.8) -> 19.5 (36.5) MB, pooled: 0 MB, 0.93 / 0.00 ms  (average mu = 0.992, current mu = 0.992) allocation failure; 
+[1:0xffff8eab0000]      688 ms: Scavenge 27.4 (36.5) -> 19.9 (52.8) MB, pooled: 0 MB, 4.62 / 0.00 ms  (average mu = 0.992, current mu = 0.992) allocation failure; 
+[1:0xffff8eab0000]      736 ms: Scavenge 35.7 (52.8) -> 20.0 (53.5) MB, pooled: 0 MB, 1.02 / 0.00 ms  (average mu = 0.992, current mu = 0.992) allocation failure; 
+[1:0xffff8eab0000]      764 ms: Scavenge 35.9 (53.5) -> 20.0 (53.5) MB, pooled: 0 MB, 0.49 / 0.00 ms  (average mu = 0.992, current mu = 0.992) allocation failure; 
+[1:0xffff8eab0000]      814 ms: Scavenge 36.3 (53.7) -> 22.6 (53.7) MB, pooled: 0 MB, 1.42 / 0.00 ms  (average mu = 0.992, current mu = 0.992) allocation failure; 
+[1:0xffff8eab0000]      845 ms: Scavenge 36.7 (54.1) -> 24.4 (56.1) MB, pooled: 0 MB, 2.62 / 0.00 ms  (average mu = 0.992, current mu = 0.992) allocation failure; 
+[1:0xffff8eab0000]      882 ms: Scavenge 39.3 (56.3) -> 24.8 (56.6) MB, pooled: 0 MB, 0.73 / 0.00 ms  (average mu = 0.992, current mu = 0.992) allocation failure; 
+[1:0xffff8eab0000]      891 ms: Scavenge 39.5 (56.6) -> 25.1 (58.1) MB, pooled: 0 MB, 0.65 / 0.00 ms  (average mu = 0.992, current mu = 0.992) allocation failure; 
+[1:0xffff8eab0000]      899 ms: Scavenge 40.7 (58.1) -> 25.0 (58.1) MB, pooled: 0 MB, 0.36 / 0.00 ms  (average mu = 0.992, current mu = 0.992) allocation failure; 
+[1:0xffff8eab0000]      915 ms: Scavenge 41.4 (58.9) -> 26.7 (58.7) MB, pooled: 0 MB, 0.81 / 0.00 ms  (average mu = 0.992, current mu = 0.992) allocation failure; 
+[1:0xffff8eab0000]      928 ms: Scavenge 41.3 (58.7) -> 26.9 (59.5) MB, pooled: 0 MB, 4.21 / 0.00 ms  (average mu = 0.992, current mu = 0.992) allocation failure; 
+[1:0xffff8eab0000]      934 ms: Scavenge 42.9 (59.7) -> 27.4 (59.9) MB, pooled: 0 MB, 0.67 / 0.00 ms  (average mu = 0.992, current mu = 0.992) allocation failure; 
+[1:0xffff8eab0000]      964 ms: Scavenge 43.5 (60.4) -> 29.3 (61.4) MB, pooled: 0 MB, 0.99 / 0.00 ms  (average mu = 0.992, current mu = 0.992) allocation failure; 
+[1:0xffff8eab0000]      975 ms: Scavenge 43.8 (61.4) -> 29.3 (94.4) MB, pooled: 0 MB, 5.43 / 0.00 ms  (average mu = 0.992, current mu = 0.992) allocation failure; 
+[1:0xffff8eab0000]     1029 ms: Scavenge 61.2 (94.4) -> 29.6 (94.4) MB, pooled: 0 MB, 1.05 / 0.00 ms  (average mu = 0.992, current mu = 0.992) allocation failure; 
+[1:0xffff8eab0000]     1088 ms: Scavenge 63.1 (96.2) -> 31.6 (96.6) MB, pooled: 0 MB, 1.30 / 0.00 ms  (average mu = 0.992, current mu = 0.992) allocation failure; 
+[1:0xffff8eab0000]     1127 ms: Scavenge 63.8 (96.8) -> 33.8 (97.8) MB, pooled: 0 MB, 2.03 / 0.00 ms  (average mu = 0.992, current mu = 0.992) allocation failure; 
+[1:0xffff8eab0000]     1152 ms: Scavenge 64.4 (97.8) -> 33.8 (99.1) MB, pooled: 0 MB, 1.23 / 0.00 ms  (average mu = 0.992, current mu = 0.992) allocation failure; 
+[1:0xffff8eab0000]     1167 ms: Mark-Compact 42.7 (99.4) -> 19.8 (95.8) MB, pooled: 2 MB, 2.34 / 0.00 ms  (+ 0.2 ms in 29 steps since start of marking, biggest step 0.0 ms, walltime since start of marking 9 ms) (average mu = 0.994, current mu = 0.996) finalize incremental marking via stack guard; GC in old space requested
+[1:0xffff8eab0000]     1209 ms: Scavenge 53.0 (96.0) -> 23.2 (96.0) MB, pooled: 2 MB, 1.03 / 0.00 ms  (average mu = 0.994, current mu = 0.996) allocation failure; 
+[1:0xffff8eab0000]     1231 ms: Scavenge 54.7 (96.5) -> 23.6 (96.4) MB, pooled: 2 MB, 0.98 / 0.00 ms  (average mu = 0.994, current mu = 0.996) allocation failure; 
+[1:0xffff8eab0000]     1262 ms: Scavenge 55.8 (96.4) -> 25.4 (96.4) MB, pooled: 2 MB, 0.86 / 0.00 ms  (average mu = 0.994, current mu = 0.996) allocation failure; 
+[1:0xffff8eab0000]     1278 ms: Scavenge 57.6 (96.7) -> 27.1 (96.6) MB, pooled: 2 MB, 0.58 / 0.00 ms  (average mu = 0.994, current mu = 0.996) allocation failure; 
+[1:0xffff8eab0000]     1306 ms: Scavenge 59.3 (96.7) -> 29.1 (96.7) MB, pooled: 2 MB, 0.62 / 0.00 ms  (average mu = 0.994, current mu = 0.996) allocation failure; 
+[1:0xffff8eab0000]     1319 ms: Scavenge 59.5 (96.7) -> 29.0 (96.7) MB, pooled: 2 MB, 0.81 / 0.00 ms  (average mu = 0.994, current mu = 0.996) allocation failure; 
+[1:0xffff8eab0000]     1337 ms: Scavenge 62.5 (97.3) -> 30.9 (97.2) MB, pooled: 2 MB, 0.77 / 0.00 ms  (average mu = 0.994, current mu = 0.996) allocation failure; 
+[1:0xffff8eab0000]     1372 ms: Scavenge 63.3 (97.3) -> 33.1 (97.3) MB, pooled: 2 MB, 0.87 / 0.00 ms  (average mu = 0.994, current mu = 0.996) allocation failure; 
+[1:0xffff8eab0000]     1383 ms: Scavenge 63.5 (97.3) -> 33.0 (98.3) MB, pooled: 1 MB, 0.58 / 0.00 ms  (average mu = 0.994, current mu = 0.996) allocation failure; 
+[1:0xffff8eab0000]     1432 ms: Scavenge 67.2 (100.4) -> 36.2 (100.8) MB, pooled: 0 MB, 0.79 / 0.00 ms  (average mu = 0.994, current mu = 0.996) allocation failure; 
+[1:0xffff8eab0000]     1447 ms: Scavenge 67.0 (100.8) -> 36.7 (101.5) MB, pooled: 0 MB, 0.69 / 0.00 ms  (average mu = 0.994, current mu = 0.996) allocation failure; 
+[1:0xffff8eab0000]     1479 ms: Scavenge 70.2 (103.3) -> 38.4 (103.7) MB, pooled: 0 MB, 0.56 / 0.00 ms  (average mu = 0.994, current mu = 0.996) allocation failure; 
+[1:0xffff8eab0000]     1506 ms: Scavenge 70.3 (103.7) -> 39.9 (104.2) MB, pooled: 0 MB, 0.73 / 0.00 ms  (average mu = 0.994, current mu = 0.996) allocation failure; 
+[1:0xffff8eab0000]     1523 ms: Scavenge 72.1 (105.0) -> 41.4 (106.4) MB, pooled: 0 MB, 0.99 / 0.00 ms  (average mu = 0.994, current mu = 0.996) allocation failure; 
+[1:0xffff8eab0000]     1574 ms: Scavenge 73.8 (106.8) -> 43.5 (107.5) MB, pooled: 0 MB, 0.84 / 0.00 ms  (average mu = 0.994, current mu = 0.996) allocation failure; 
+[1:0xffff8eab0000]     1588 ms: Scavenge 73.9 (107.5) -> 43.5 (108.5) MB, pooled: 0 MB, 0.96 / 0.00 ms  (average mu = 0.994, current mu = 0.996) allocation failure; 
+[1:0xffff8eab0000]     1606 ms: Scavenge 76.9 (109.9) -> 45.6 (109.7) MB, pooled: 0 MB, 0.46 / 0.00 ms  (average mu = 0.994, current mu = 0.996) allocation failure; 
+[1:0xffff8eab0000]     1674 ms: Scavenge 77.8 (110.6) -> 47.9 (175.9) MB, pooled: 0 MB, 10.81 / 0.00 ms  (average mu = 0.994, current mu = 0.996) allocation failure; 
+[1:0xffff8eab0000]     1782 ms: Scavenge 112.5 (177.4) -> 49.6 (178.6) MB, pooled: 0 MB, 2.16 / 0.00 ms  (average mu = 0.994, current mu = 0.996) allocation failure; 
+[1:0xffff8eab0000]     1956 ms: Scavenge 115.5 (180.3) -> 52.8 (181.0) MB, pooled: 0 MB, 2.07 / 0.00 ms  (average mu = 0.994, current mu = 0.996) allocation failure; 
+[1:0xffff8eab0000]     2020 ms: Scavenge 117.6 (182.3) -> 55.4 (183.9) MB, pooled: 0 MB, 1.25 / 0.00 ms  (average mu = 0.994, current mu = 0.996) allocation failure; 
+[1:0xffff8eab0000]     2112 ms: Scavenge 118.9 (183.9) -> 57.2 (185.4) MB, pooled: 0 MB, 1.34 / 0.00 ms  (average mu = 0.994, current mu = 0.996) allocation failure; 
+[1:0xffff8eab0000]     2135 ms: Mark-Compact 70.2 (185.6) -> 13.6 (168.9) MB, pooled: 14 MB, 1.74 / 0.00 ms  (+ 1.7 ms in 41 steps since start of marking, biggest step 0.2 ms, walltime since start of marking 10 ms) (average mu = 0.996, current mu = 0.997) finalize incremental marking via task; GC in old space requested
+[1:0xffff8eab0000]     2489 ms: Scavenge 66.7 (169.4) -> 17.1 (169.4) MB, pooled: 14 MB, 2.15 / 0.87 ms  (average mu = 0.996, current mu = 0.997) task; 
+[1:0xffff8eab0000]     2762 ms: Scavenge 67.4 (169.7) -> 18.8 (169.7) MB, pooled: 14 MB, 2.90 / 1.03 ms  (average mu = 0.996, current mu = 0.997) task; 
+[1:0xffff8eab0000]     2872 ms: Scavenge 69.5 (169.9) -> 23.6 (169.9) MB, pooled: 14 MB, 4.44 / 1.07 ms  (average mu = 0.996, current mu = 0.997) task; 
+[1:0xffff8eab0000]     2925 ms: Scavenge 70.7 (169.9) -> 30.8 (169.9) MB, pooled: 14 MB, 3.02 / 0.24 ms  (average mu = 0.996, current mu = 0.997) task; 
+[1:0xffff8eab0000]     2986 ms: Mark-Compact 71.2 (169.9) -> 37.2 (167.2) MB, pooled: 16 MB, 8.47 / 0.16 ms  (+ 0.9 ms in 110 steps since start of marking, biggest step 0.1 ms, walltime since start of marking 20 ms) (average mu = 0.992, current mu = 0.989) finalize incremental marking via task; GC in old space requested
+[1:0xffff8eab0000]     3041 ms: Scavenge 88.7 (167.2) -> 49.4 (167.2) MB, pooled: 16 MB, 2.10 / 0.44 ms  (average mu = 0.992, current mu = 0.989) task; 
+[1:0xffff8eab0000]     3095 ms: Scavenge 88.9 (167.2) -> 58.3 (178.7) MB, pooled: 4 MB, 4.55 / 0.35 ms  (average mu = 0.992, current mu = 0.989) task; 
+[1:0xffff8eab0000]     3145 ms: Scavenge 100.5 (178.7) -> 68.2 (187.9) MB, pooled: 0 MB, 5.26 / 0.23 ms  (average mu = 0.992, current mu = 0.989) task; 
+[1:0xffff8eab0000]     3201 ms: Scavenge 109.8 (187.9) -> 77.9 (197.7) MB, pooled: 0 MB, 8.14 / 0.41 ms  (average mu = 0.992, current mu = 0.989) task; 
+[1:0xffff8eab0000]     3212 ms: Mark-Compact 83.2 (197.7) -> 38.4 (181.4) MB, pooled: 16 MB, 2.04 / 0.01 ms  (+ 0.4 ms in 103 steps since start of marking, biggest step 0.1 ms, walltime since start of marking 11 ms) (average mu = 0.992, current mu = 0.990) finalize incremental marking via task; GC in old space requested
+[1:0xffff8eab0000]     3458 ms: Scavenge 130.1 (208.4) -> 71.5 (189.1) MB, pooled: 16 MB, 6.92 / 0.19 ms  (average mu = 0.992, current mu = 0.990) allocation failure; 
+[1:0xffff8eab0000]     3510 ms: Scavenge 124.1 (189.6) -> 87.3 (214.1) MB, pooled: 0 MB, 8.06 / 0.00 ms  (average mu = 0.992, current mu = 0.990) allocation failure; 
+[1:0xffff8eab0000]     3585 ms: Mark-Compact 126.5 (236.2) -> 34.0 (181.6) MB, pooled: 24 MB, 4.73 / 0.27 ms  (+ 5.8 ms in 202 steps since start of marking, biggest step 0.2 ms, walltime since start of marking 13 ms) (average mu = 0.984, current mu = 0.972) finalize incremental marking via task; GC in old space requested
+[1:0xffff8eab0000]     3752 ms: Scavenge 99.1 (181.8) -> 39.8 (181.8) MB, pooled: 24 MB, 1.69 / 0.01 ms  (average mu = 0.984, current mu = 0.972) allocation failure; 
+plan for day 5: using the quick planner, because planning took 121 ms while other requests were waiting
+[1:0xffff8eab0000]     3816 ms: Scavenge 101.5 (182.9) -> 44.3 (182.6) MB, pooled: 24 MB, 2.53 / 0.02 ms  (average mu = 0.984, current mu = 0.972) allocation failure; 
+plan for day 6: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 7: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 8: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 9: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 10: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 11: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 12: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 13: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 14: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 15: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 16: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 17: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 18: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 19: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 20: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 21: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 22: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 23: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 24: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 25: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 26: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 27: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 28: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 29: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 30: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 31: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 32: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 33: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 34: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 35: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 36: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 37: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 38: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 39: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 40: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 41: using the quick planner, because planning took 121 ms while other requests were waiting
+[1:0xffff8eab0000]     3976 ms: Scavenge 114.4 (203.4) -> 49.0 (183.4) MB, pooled: 24 MB, 5.07 / 0.02 ms  (average mu = 0.984, current mu = 0.972) task; 
+plan for day 42: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 43: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 44: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 45: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 46: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 47: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 48: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 49: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 50: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 51: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 52: using the quick planner, because planning took 121 ms while other requests were waiting
+plan for day 53: using the quick planner, because planning took 121 ms while other requests were waiting
+[1:0xffff8eab0000]     5891 ms: Scavenge 130.9 (197.1) -> 73.5 (194.4) MB, pooled: 13 MB, 12.94 / 0.02 ms  (average mu = 0.984, current mu = 0.972) allocation failure; 
+[1:0xffff8eab0000]     6034 ms: Scavenge 127.8 (194.4) -> 73.4 (203.9) MB, pooled: 3 MB, 3.98 / 0.00 ms  (average mu = 0.984, current mu = 0.972) allocation failure; 
+[1:0xffff8eab0000]     6129 ms: Scavenge 137.4 (203.9) -> 73.5 (203.9) MB, pooled: 3 MB, 0.63 / 0.00 ms  (average mu = 0.984, current mu = 0.972) allocation failure; 
+[1:0xffff8eab0000]     6211 ms: Scavenge 137.5 (203.9) -> 73.7 (203.9) MB, pooled: 3 MB, 0.67 / 0.00 ms  (average mu = 0.984, current mu = 0.972) allocation failure; 
+[1:0xffff8eab0000]     6287 ms: Scavenge 137.7 (203.9) -> 73.9 (204.2) MB, pooled: 3 MB, 1.44 / 0.00 ms  (average mu = 0.984, current mu = 0.972) allocation failure; 
+plan for day 54: using the quick planner, because the full one had no answer after 605 ms
+plan for day 55: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 56: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 57: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 58: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 59: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 60: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 61: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 62: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 63: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 64: using the quick planner, because planning took 605 ms while other requests were waiting
+[1:0xffff8eab0000]     6409 ms: Mark-Compact 122.9 (209.6) -> 65.5 (208.3) MB, pooled: 4 MB, 4.74 / 0.01 ms  (+ 1.2 ms in 53 steps since start of marking, biggest step 0.5 ms, walltime since start of marking 78 ms) (average mu = 0.996, current mu = 0.998) finalize incremental marking via stack guard; GC in old space requested
+plan for day 65: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 66: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 67: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 68: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 69: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 70: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 71: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 72: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 73: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 74: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 75: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 76: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 77: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 78: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 79: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 80: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 81: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 82: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 83: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 84: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 85: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 86: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 87: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 88: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 89: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 90: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 91: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 92: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 93: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 94: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 95: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 96: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 97: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 98: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 99: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 100: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 101: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 102: using the quick planner, because planning took 605 ms while other requests were waiting
+plan for day 103: using the quick planner, because planning took 605 ms while other requests were waiting
+[1:0xffff8eab0000]     6670 ms: Mark-Compact 96.9 (229.8) -> 66.1 (200.8) MB, pooled: 11 MB, 14.39 / 0.33 ms  (+ 1.3 ms in 55 steps since start of marking, biggest step 0.2 ms, walltime since start of marking 71 ms) (average mu = 0.988, current mu = 0.941) finalize incremental marking via task; GC in old space requested
+[1:0xffff8eab0000]     6924 ms: Scavenge 152.1 (218.8) -> 106.3 (215.2) MB, pooled: 2 MB, 13.01 / 0.01 ms  (average mu = 0.988, current mu = 0.941) allocation failure; 
+[1:0xffff8eab0000]     7221 ms: Scavenge 171.4 (238.0) -> 113.1 (240.0) MB, pooled: 0 MB, 28.05 / 0.01 ms  (average mu = 0.988, current mu = 0.941) allocation failure; 
+[1:0xffff8eab0000]     7315 ms: Scavenge 173.8 (240.0) -> 115.0 (244.2) MB, pooled: 0 MB, 2.72 / 0.00 ms  (average mu = 0.988, current mu = 0.941) allocation failure; 
+plan for day 5: using the quick planner, because planning took 174 ms while other requests were waiting
+[1:0xffff8eab0000]     7380 ms: Mark-Compact 128.8 (246.1) -> 40.3 (219.0) MB, pooled: 14 MB, 6.47 / 0.05 ms  (+ 1.9 ms in 121 steps since start of marking, biggest step 0.3 ms, walltime since start of marking 57 ms) (average mu = 0.989, current mu = 0.989) finalize incremental marking via stack guard; GC in old space requested
+plan for day 6: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 7: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 8: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 9: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 10: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 11: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 12: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 13: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 14: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 15: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 16: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 17: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 18: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 19: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 20: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 21: using the quick planner, because planning took 174 ms while other requests were waiting
+[1:0xffff8eab0000]     7508 ms: Scavenge 102.7 (228.7) -> 45.7 (219.5) MB, pooled: 14 MB, 4.84 / 0.01 ms  (average mu = 0.989, current mu = 0.989) task; 
+plan for day 22: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 23: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 24: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 25: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 26: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 27: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 28: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 29: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 30: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 31: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 32: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 33: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 34: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 35: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 36: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 37: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 38: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 39: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 40: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 41: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 42: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 43: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 44: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 45: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 46: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 47: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 48: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 49: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 50: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 51: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 52: using the quick planner, because planning took 174 ms while other requests were waiting
+plan for day 53: using the quick planner, because planning took 174 ms while other requests were waiting
+[1:0xffff8eab0000]     9606 ms: Scavenge 138.7 (236.7) -> 70.2 (219.5) MB, pooled: 14 MB, 18.55 / 0.05 ms  (average mu = 0.989, current mu = 0.989) allocation failure; 
+[1:0xffff8eab0000]     9865 ms: Scavenge 125.7 (219.5) -> 70.3 (219.5) MB, pooled: 14 MB, 4.24 / 0.00 ms  (average mu = 0.989, current mu = 0.989) allocation failure; 
+plan for day 54: using the quick planner, because the full one had no answer after 558 ms
+plan for day 55: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 56: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 57: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 58: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 59: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 60: using the quick planner, because planning took 558 ms while other requests were waiting
+[1:0xffff8eab0000]     9998 ms: Mark-Compact 126.3 (223.3) -> 64.9 (202.5) MB, pooled: 34 MB, 4.27 / 0.05 ms  (+ 0.4 ms in 34 steps since start of marking, biggest step 0.1 ms, walltime since start of marking 31 ms) (average mu = 0.996, current mu = 0.998) finalize incremental marking via task; GC in old space requested
+plan for day 61: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 62: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 63: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 64: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 65: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 66: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 67: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 68: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 69: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 70: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 71: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 72: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 73: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 74: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 75: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 76: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 77: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 78: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 79: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 80: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 81: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 82: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 83: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 84: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 85: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 86: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 87: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 88: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 89: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 91: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 92: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 93: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 94: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 95: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 96: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 97: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 98: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 99: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 100: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 101: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 102: using the quick planner, because planning took 558 ms while other requests were waiting
+plan for day 103: using the quick planner, because planning took 558 ms while other requests were waiting
+[1:0xffff8eab0000]    10495 ms: Scavenge 160.9 (233.6) -> 95.1 (207.4) MB, pooled: 34 MB, 23.83 / 0.03 ms  (average mu = 0.996, current mu = 0.998) allocation failure; 
+[1:0xffff8eab0000]    10563 ms: Scavenge 147.7 (214.3) -> 109.4 (236.5) MB, pooled: 9 MB, 8.74 / 0.00 ms  (average mu = 0.996, current mu = 0.998) allocation failure; 
+[1:0xffff8eab0000]    10805 ms: Scavenge 189.0 (255.2) -> 125.5 (240.3) MB, pooled: 5 MB, 6.57 / 0.03 ms  (average mu = 0.996, current mu = 0.998) allocation failure; 
+plan for day 5: using the quick planner, because planning took 111 ms while other requests were waiting
+[1:0xffff8eab0000]    10889 ms: Mark-Compact 176.9 (243.4) -> 42.9 (207.5) MB, pooled: 26 MB, 4.89 / 0.01 ms  (+ 1.4 ms in 244 steps since start of marking, biggest step 0.1 ms, walltime since start of marking 56 ms) (average mu = 0.995, current mu = 0.993) finalize incremental marking via stack guard; GC in old space requested
+plan for day 6: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 7: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 8: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 9: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 10: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 11: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 12: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 13: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 14: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 15: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 16: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 17: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 18: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 19: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 20: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 21: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 22: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 23: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 24: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 25: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 26: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 27: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 28: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 29: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 30: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 31: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 32: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 33: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 34: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 35: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 36: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 37: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 38: using the quick planner, because planning took 111 ms while other requests were waiting
+[1:0xffff8eab0000]    11024 ms: Scavenge 115.2 (226.4) -> 47.4 (208.1) MB, pooled: 26 MB, 6.05 / 0.04 ms  (average mu = 0.995, current mu = 0.993) task; 
+plan for day 39: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 40: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 41: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 42: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 43: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 44: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 45: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 46: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 47: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 48: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 49: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 50: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 51: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 52: using the quick planner, because planning took 111 ms while other requests were waiting
+plan for day 53: using the quick planner, because planning took 111 ms while other requests were waiting
+[1:0xffff8eab0000]    12928 ms: Scavenge 132.1 (216.2) -> 71.8 (208.3) MB, pooled: 26 MB, 6.26 / 0.05 ms  (average mu = 0.995, current mu = 0.993) allocation failure; 
+[1:0xffff8eab0000]    13137 ms: Scavenge 127.5 (208.3) -> 72.0 (208.3) MB, pooled: 26 MB, 4.58 / 0.00 ms  (average mu = 0.995, current mu = 0.993) allocation failure; 
+plan for day 54: using the quick planner, because the full one had no answer after 437 ms
+[1:0xffff8eab0000]    13240 ms: Scavenge 127.7 (208.9) -> 74.2 (208.3) MB, pooled: 26 MB, 0.99 / 0.00 ms  (average mu = 0.995, current mu = 0.993) task; 
+plan for day 55: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 56: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 57: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 58: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 59: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 60: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 61: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 62: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 63: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 64: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 65: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 66: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 67: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 68: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 69: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 70: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 71: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 72: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 73: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 74: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 75: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 76: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 77: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 78: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 79: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 80: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 81: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 82: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 83: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 84: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 85: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 86: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 87: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 88: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 89: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 90: using the quick planner, because planning took 437 ms while other requests were waiting
+[1:0xffff8eab0000]    13345 ms: Mark-Compact 102.5 (227.7) -> 77.6 (214.8) MB, pooled: 33 MB, 5.38 / 0.01 ms  (+ 1.5 ms in 120 steps since start of marking, biggest step 0.2 ms, walltime since start of marking 76 ms) (average mu = 0.997, current mu = 0.998) finalize incremental marking via task; GC in old space requested
+plan for day 91: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 92: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 93: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 94: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 95: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 96: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 97: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 98: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 99: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 100: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 101: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 102: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 103: using the quick planner, because planning took 437 ms while other requests were waiting
+[1:0xffff8eab0000]    13621 ms: Scavenge 166.0 (232.7) -> 110.9 (222.2) MB, pooled: 30 MB, 14.99 / 0.01 ms  (average mu = 0.997, current mu = 0.998) allocation failure; 
+[1:0xffff8eab0000]    13759 ms: Mark-Compact 180.8 (250.0) -> 37.8 (201.8) MB, pooled: 32 MB, 10.05 / 0.13 ms  (+ 7.2 ms in 204 steps since start of marking, biggest step 0.3 ms, walltime since start of marking 20 ms) (average mu = 0.990, current mu = 0.959) finalize incremental marking via task; GC in old space requested
+[1:0xffff8eab0000]    13911 ms: Scavenge 102.3 (201.8) -> 43.5 (201.8) MB, pooled: 32 MB, 2.15 / 0.01 ms  (average mu = 0.990, current mu = 0.959) allocation failure; 
+plan for day 5: using the quick planner, because planning took 112 ms while other requests were waiting
+[1:0xffff8eab0000]    13990 ms: Scavenge 104.7 (202.9) -> 48.4 (202.4) MB, pooled: 32 MB, 2.49 / 0.01 ms  (average mu = 0.990, current mu = 0.959) allocation failure; 
+plan for day 6: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 7: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 8: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 9: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 10: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 11: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 12: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 13: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 14: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 15: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 16: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 17: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 18: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 19: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 20: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 21: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 22: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 23: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 24: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 25: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 26: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 27: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 28: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 29: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 30: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 31: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 32: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 33: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 34: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 35: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 36: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 37: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 38: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 39: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 40: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 41: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 42: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 43: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 44: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 45: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 46: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 47: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 48: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 49: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 50: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 51: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 52: using the quick planner, because planning took 112 ms while other requests were waiting
+plan for day 53: using the quick planner, because planning took 112 ms while other requests were waiting
+[1:0xffff8eab0000]    14247 ms: Mark-Compact 115.5 (228.8) -> 51.7 (182.8) MB, pooled: 61 MB, 6.81 / 0.02 ms  (+ 1.1 ms in 82 steps since start of marking, biggest step 0.1 ms, walltime since start of marking 76 ms) (average mu = 0.989, current mu = 0.985) finalize incremental marking via stack guard; GC in old space requested
+[1:0xffff8eab0000]    16194 ms: Scavenge 131.4 (197.6) -> 76.5 (197.0) MB, pooled: 47 MB, 4.13 / 0.01 ms  (average mu = 0.989, current mu = 0.985) allocation failure; 
+[1:0xffff8eab0000]    16399 ms: Scavenge 131.5 (197.5) -> 76.6 (207.5) MB, pooled: 36 MB, 2.80 / 0.00 ms  (average mu = 0.989, current mu = 0.985) allocation failure; 
+plan for day 54: using the quick planner, because the full one had no answer after 438 ms
+plan for day 55: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 56: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 57: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 58: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 59: using the quick planner, because planning took 437 ms while other requests were waiting
+[1:0xffff8eab0000]    16482 ms: Mark-Compact 125.0 (210.8) -> 66.8 (200.6) MB, pooled: 38 MB, 3.99 / 0.02 ms  (+ 0.3 ms in 27 steps since start of marking, biggest step 0.1 ms, walltime since start of marking 29 ms) (average mu = 0.996, current mu = 0.998) finalize incremental marking via task; GC in old space requested
+plan for day 60: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 61: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 62: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 63: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 64: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 65: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 66: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 67: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 68: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 69: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 70: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 71: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 72: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 73: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 74: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 75: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 76: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 77: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 78: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 79: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 80: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 81: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 82: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 83: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 84: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 85: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 86: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 87: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 88: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 89: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 90: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 91: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 92: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 93: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 94: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 95: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 96: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 97: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 98: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 99: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 100: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 101: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 102: using the quick planner, because planning took 437 ms while other requests were waiting
+plan for day 103: using the quick planner, because planning took 437 ms while other requests were waiting

@@ -1,0 +1,31 @@
+$ /Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/.venv/bin/python -m pytest /Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/challenges/exposure/test/stage_3 --base-url http://127.0.0.1:52648 -p harness.plugin --rootdir /Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/starfield-buildathon-2026/challenges/exposure/test -q --control-dir /Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/band-work/checks/reviewer/h2-6321424-host/control -x --previous-base-url http://127.0.0.1:52648 --implementation-stage 3 --harness-summary /Users/ricardopari/Documents/Projects RSoft Latam/Projects Artificial Intelligence/RSoft-Agentic-Bank/rsoft-dark-factory/band-work/checks/reviewer/h2-6321424-host/stage-3.counts.json
+
+F
+=============================================================================================== FAILURES ===============================================================================================
+________________________________________________________________________________ test_a_release_shows_what_it_requires _________________________________________________________________________________
+
+fleet = namespace(body={'teams': [{'team_id': 't1', 'token': 'team-token-t1'}, {'team_id': 't2', 'token': 'team-token-t2'}], '...7da70>, ops=<harness.http.Api object at 0x10b47e650>, team=<built-in method __getitem__ of dict object at 0x10b3dd080>)
+post = <function post.<locals>._post at 0x10b4a56c0>
+
+    def test_a_release_shows_what_it_requires(fleet, post):
+>       made = assert_status(release(fleet, post, "api", "1.0.0", ("libz", "1.0.0", "2.0.0")),
+                             201).json()["release"]
+
+challenges/exposure/test/stage_3/test_sample.py:36: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+resp = <Response [422 Unprocessable Entity]>, expected = 201
+
+    def assert_status(resp: httpx.Response, expected: int) -> httpx.Response:
+        """Assert the response status, reporting the request and body on failure."""
+>       assert resp.status_code == expected, \
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            f"expected {expected}, got {resp.status_code}. {_describe(resp)}"
+E       AssertionError: expected 201, got 422. POST /releases -> 422 '{"error":{"code":"validation_failed","message":"\\"requires\\" is not a field here"}}'
+
+harness/http.py:116: AssertionError
+======================================================================================= short test summary info ========================================================================================
+FAILED challenges/exposure/test/stage_3/test_sample.py::test_a_release_shows_what_it_requires - AssertionError: expected 201, got 422. POST /releases -> 422 '{"error":{"code":"validation_failed","m...
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed in 0.07s
+

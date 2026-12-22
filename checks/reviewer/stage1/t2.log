@@ -1,0 +1,18 @@
+largest quarter: 10391 requests answered, slowest 67 ms, plan median 28 max 67 ms, audit passed; open 2028; log lines 0 []
+  summary                            n=300 p50=9 p95=16 max=19 ms  failed=0 
+  exposures limit 500                n=300 p50=31 p95=78 max=99 ms  failed=0 
+  exposures last pages               n=300 p50=14 p95=55 max=65 ms  failed=0 
+  exposures one deployment           n=300 p50=7 p95=20 max=31 ms  failed=0 
+  deployment                         n=300 p50=6 p95=17 max=23 ms  failed=0 
+  scans                              n=300 p50=6 p95=9 max=12 ms  failed=0 
+  advisories                         n=300 p50=6 p95=15 max=32 ms  failed=0 
+  changes                            n=300 p50=8 p95=34 max=46 ms  failed=0 
+  50 plans at once (one a day)       n=300 max=103 ms statuses ok=True
+  export                             n=6 p50=1 p95=31 max=31 ms  failed=0 
+  export x10 with 40 reads           n=300 p50=7 p95=38 max=63 ms  failed=0 
+  50 plans for 50 days in flight      slowest 1979 ms, answered 201: 50
+  rules 3 and 4 in the burst: 0 broken []; log lines now 0
+  export 2.0 MB 21 ms
+  import 204 0.06 s
+  boot after kill 0.19 s
+  same summary after restart: {'day': 235, 'open_exposures': 12252, 'overdue': 725, 'exploited_open': 12, 'risk': 957299}

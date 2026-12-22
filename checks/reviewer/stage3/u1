@@ -1,0 +1,6 @@
+import of the stage-1 document: 0.04 s, 0.5 MB
+2395 old requests repeated, 0 answered differently []
+after the import: as_of 43 -> [422, 422, 422], as_of 44 -> [200, 200, 200]
+after a kill: as_of 43 -> [422, 422, 422], as_of 44 -> [200, 200, 200]
+after its own export and import: as_of 43 -> [422, 422, 422], as_of 44 -> [200, 200, 200]
+rest of the quarter: audit passed, 46 past days equal what was shown then except [], log [], slowest 55 ms

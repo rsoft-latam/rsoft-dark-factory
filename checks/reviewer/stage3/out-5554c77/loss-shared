@@ -1,0 +1,3 @@
+shared 990101: starting 278411220 service 69336796 removed 75.1%; slowest request 109 ms; plan median 35 max 109 ms; log lines 0 []
+shared 990102: starting 261248270 service 44641236 removed 82.9%; slowest request 173 ms; plan median 43 max 173 ms; log lines 0 []
+mean share removed 79.0%, lowest 75.1%

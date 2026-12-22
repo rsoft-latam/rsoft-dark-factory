@@ -1,0 +1,6 @@
+seed 5030 ok 1800 requests; exposures 78 freezes 51 yanked 51
+seed 5031 ok 1800 requests; exposures 118 freezes 44 yanked 65
+seed 5032 ok 1800 requests; exposures 65 freezes 45 yanked 53
+seed 5033 ok 1800 requests; exposures 111 freezes 42 yanked 57
+answers: {(200, ''): 2168, (201, ''): 1798, (401, 'unauthenticated'): 193, (403, 'forbidden'): 241, (404, 'not_found'): 283, (409, 'already_exists'): 437, (409, 'already_exploited'): 11, (409, 'already_planned'): 248, (409, 'already_released'): 237, (409, 'already_yanked'): 95, (409, 'idempotency_key_reuse'): 167, (409, 'stale_time'): 367, (409, 'token_taken'): 8, (409, 'unknown_release'): 118, (422, 'validation_failed'): 829}
+log: []

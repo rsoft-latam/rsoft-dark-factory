@@ -1,0 +1,3 @@
+standard 990301: starting 201353696 service 51880017 removed 74.2%; slowest request 103 ms; plan median 42 max 103 ms; log lines 0 []
+standard 990302: starting 228689736 service 62116330 removed 72.8%; slowest request 127 ms; plan median 57 max 127 ms; log lines 0 []
+mean share removed 73.5%, lowest 72.8%

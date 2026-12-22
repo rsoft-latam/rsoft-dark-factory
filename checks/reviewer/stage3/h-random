@@ -1,0 +1,4 @@
+random   plain  single plans [357, 238, 191] ms with [0, 0, 0] upgrades, simple pairs [0, 0, 0] of 10; 50 in flight 6627 ms; scan 16 ms, exposures 19 ms  OVER 1 s
+random   wren   single plans [219, 138, 185] ms with [0, 0, 0] upgrades, simple pairs [0, 0, 0] of 10; 50 in flight 5285 ms; scan 14 ms, exposures 25 ms  OVER 1 s
+log: {'plan for day the search for rule was cut off for upgrades': 106, 'plan for day using the quick planner, because planning took ms while other requests were waiting': 100}
+broken: [('random', 'plain', 36, '36 slots left, 0 of 10 simple pairs made'), ('random', 'plain', 1000, '1000 slots left, 0 of 10 simple pairs made'), ('random', 'wren', 36, '36 slots left, 0 of 10 simple pairs made'), ('random', 'wren', 1000, '1000 slots left, 0 of 10 simple pairs made')]

@@ -1,0 +1,7 @@
+round 0: 1550 answered {201: 63, 200: 1092, 409: 395}, 0 repeated differently []; boot 1.9 s
+   210 past reads, 0 differ from a fresh copy
+round 1: 1631 answered {200: 1137, 201: 76, 409: 418}, 0 repeated differently []; boot 2.0 s
+   290 past reads, 0 differ from a fresh copy
+round 2: 1615 answered {200: 1143, 409: 423, 201: 49}, 0 repeated differently []; boot 1.9 s
+   370 past reads, 0 differ from a fresh copy
+ALL PASS
