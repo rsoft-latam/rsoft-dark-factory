@@ -335,6 +335,13 @@ Room: "Exposure Run 02", `543db119-be6b-48d7-94e6-d117208ffb9b`. One human messa
 dispatch. First seat message 14:18:32, last 18:47:23. No human message after the
 dispatch.
 
+After submissions closed, the operator replaced the names of unrelated projects that were
+running on the same machine with `[REDACTED]` in `room.json`: container names printed by
+`docker ps` and one line of a process listing, 29 of 6,535 entries. No message, time or
+verdict was changed. The four operator commits from the one that adds `room.json` onward
+were rewritten for this, so their ids differ from those at the close; the seats' 95
+commits, up to `162dc54`, are untouched.
+
 | Seat | Room messages | Commits |
 |---|---|---|
 | `lead` | 82 | 0 |

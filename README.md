@@ -24,7 +24,7 @@ kit's simulator. The same page looking at an earlier day:
 |---|---|---|
 | `FACTORY.md` | How the factory works, how to stand it up, design choices and their cost, what failed, measured time and tokens, known gaps | The operator |
 | `mandates/` | The standing instructions of each seat, exactly as the seats ran them | The operator, before the run |
-| `room.json` | The whole room of the submitted run, as downloaded from Band | Band |
+| `room.json` | The whole room of the submitted run, as downloaded from Band. Names of unrelated projects that were running on the same machine are replaced by `[REDACTED]` | Band; redaction by the operator |
 | `usage.json` | Models and token counts of the five seat sessions of the submitted run | `python -m harness usage` |
 | `checks/` | The `reviewer` seat's own scripts, logs and results, copied unedited from its scratch folder | The `reviewer` seat; copied in by the operator |
 | `docs/` | Two screenshots of the stage 4 dashboard, for this README | The operator, after the run |
